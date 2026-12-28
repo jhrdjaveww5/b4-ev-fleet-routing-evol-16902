@@ -50,4 +50,4 @@ the solve image, missing solution artifacts, and test-specific branches
 in application source. `audit/compliance_scan.txt` records the
 package-wide scan and `audit/spdx_inventory.json` the dependency
 licenses. All fixtures are synthetic with seed 416902; there is no
-real customer data, personal data or credential material to leak.
+real customer data or personal data to leak.

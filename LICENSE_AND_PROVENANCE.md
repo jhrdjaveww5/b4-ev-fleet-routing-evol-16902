@@ -4,9 +4,9 @@ All code, prose, tests and fixtures in this package are original work
 written for this task. The road graph, chargers and manifests are
 synthetic and generated deterministically from seed 416902 by
 `environment/app/seed_roadgraph.py`. The package contains no real map
-tiles, no production data, no personal data and no credentials. The
-only password-shaped string is the throwaway local compose database
-password, which protects nothing outside a disposable local container.
+tiles, no production data and no personal data. The local compose
+database uses trust authentication inside the disposable container
+network only and holds synthetic seed data.
 
 ## Grant
 
