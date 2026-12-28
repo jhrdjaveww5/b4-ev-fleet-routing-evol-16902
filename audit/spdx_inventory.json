@@ -1,0 +1,51 @@
+{
+  "direct_dependencies": [
+    {
+      "package": "fastapi",
+      "version": "0.115.6",
+      "spdx": "MIT"
+    },
+    {
+      "package": "uvicorn",
+      "version": "0.32.1",
+      "spdx": "BSD-3-Clause"
+    },
+    {
+      "package": "pydantic",
+      "version": "2.10.3",
+      "spdx": "MIT"
+    },
+    {
+      "package": "pg8000",
+      "version": "1.31.2",
+      "spdx": "BSD-3-Clause"
+    },
+    {
+      "package": "pyyaml",
+      "version": "6.0.2",
+      "spdx": "MIT"
+    },
+    {
+      "package": "pytest",
+      "version": "8.3.4",
+      "spdx": "MIT"
+    },
+    {
+      "package": "ruff",
+      "version": "0.8.4",
+      "spdx": "MIT"
+    }
+  ],
+  "images": [
+    {
+      "image": "python:3.12-slim",
+      "spdx": "PSF-2.0"
+    },
+    {
+      "image": "postgres:16-alpine",
+      "spdx": "PostgreSQL"
+    }
+  ],
+  "copyleft_dependencies": [],
+  "offline_verifier_dependencies": "Python 3.12 standard library only"
+}

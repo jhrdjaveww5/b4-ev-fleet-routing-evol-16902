@@ -1,0 +1,67 @@
+--- a/environment/app/energy_model.py
++++ b/environment/app/energy_model.py
+@@ -1,12 +1,20 @@
+-"""Energy estimation for the parcel fleet.
++"""EV energy model: load and grade aware kWh drain with a SoC floor.
+ 
+-Baseline behaviour (pre-evolution): a flat per-kilometre factor borrowed
+-from the ICE fuel model. Grade, parcel mass and the state-of-charge floor
+-are not yet modelled; the EV evolution task adds them.
++Drain per kilometre combines a base term, a grade term and a parcel mass
++term. Steep descents cannot push the factor below a rolling-resistance
++floor. Energy is rounded half-up to three decimals, matching the
++NUMERIC(8, 3) columns in the Postgres schema. A leg whose arrival state
++of charge would fall below 15.0 percent is rejected.
+ """
+ 
++from decimal import Decimal, ROUND_HALF_UP
++
+ BASE_KWH_PER_KM = 0.165
++GRADE_KWH_PER_KM_PER_PCT = 0.011
++MASS_KWH_PER_KM_PER_100KG = 0.012
++MIN_FACTOR_KWH_PER_KM = 0.060
+ SOC_FLOOR_PCT = 15.0
++MAX_SOC_PCT = 90.0
+ 
+ 
+ class SocFloorBreach(ValueError):
+@@ -15,15 +23,35 @@
+     status_code = 422
+ 
+ 
++def _round3(value):
++    return float(Decimal(str(value)).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP))
++
++
++def drain_factor_kwh_per_km(grade_pct=0.0, parcel_mass_kg=0.0):
++    factor = (BASE_KWH_PER_KM
++              + GRADE_KWH_PER_KM_PER_PCT * grade_pct
++              + MASS_KWH_PER_KM_PER_100KG * (parcel_mass_kg / 100.0))
++    return max(MIN_FACTOR_KWH_PER_KM, factor)
++
++
+ def leg_energy_kwh(distance_km, grade_pct=0.0, parcel_mass_kg=0.0):
+-    if distance_km < 0:
+-        raise ValueError("distance_km must be non-negative")
+-    return round(distance_km * BASE_KWH_PER_KM, 3)
++    if distance_km <= 0:
++        raise ValueError("distance_km must be positive")
++    if parcel_mass_kg < 0:
++        raise ValueError("parcel_mass_kg must be non-negative")
++    return _round3(distance_km * drain_factor_kwh_per_km(grade_pct, parcel_mass_kg))
+ 
+ 
+ def estimate_energy(distance_km, grade_pct, parcel_mass_kg, battery_kwh, start_soc_pct):
++    if battery_kwh <= 0:
++        raise ValueError("battery_kwh must be positive")
++    if not 0.0 <= start_soc_pct <= 100.0:
++        raise ValueError("start_soc_pct must be within 0..100")
+     energy = leg_energy_kwh(distance_km, grade_pct, parcel_mass_kg)
+-    arrival = round(start_soc_pct - energy / battery_kwh * 100.0, 3)
++    arrival = _round3(start_soc_pct - energy / battery_kwh * 100.0)
++    if arrival < SOC_FLOOR_PCT - 1e-9:
++        raise SocFloorBreach(
++            "arrival SoC %.3f%% breaches the %.1f%% floor" % (arrival, SOC_FLOOR_PCT))
+     return {
+         "energy_kwh": energy,
+         "arrival_soc_pct": arrival,

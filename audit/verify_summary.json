@@ -1,0 +1,40 @@
+{
+  "checks": {
+    "nop_fails": true,
+    "oracle_passes": true,
+    "alt_impl_passes": true,
+    "negative_controls_rejected": true,
+    "mutation_kill_rate_at_least_85": true,
+    "milestones_replay": true,
+    "model_trial": true,
+    "compliance_scan": true,
+    "graph_reproducible": true
+  },
+  "nop": {
+    "exit_code": 1,
+    "tests_run": 38,
+    "duration_s": 0.213
+  },
+  "oracle": {
+    "exit_code": 0,
+    "tests_run": 38,
+    "duration_s": 0.879
+  },
+  "alt_impl": {
+    "exit_code": 0,
+    "tests_run": 38,
+    "duration_s": 1.404
+  },
+  "negative_controls": {
+    "rejected": 5,
+    "total": 5
+  },
+  "mutation": {
+    "killed": 30,
+    "total": 30,
+    "kill_rate_pct": 100.0,
+    "duration_s": 25.946
+  },
+  "graph_sha256": "dc53c4409c27f17f076a84a59c526db0e9b853821c693be7c832922a9b9a8e84",
+  "duration_s": 35.84
+}

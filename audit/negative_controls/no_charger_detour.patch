@@ -1,0 +1,11 @@
+--- a/environment/app/ev_router.py
++++ b/environment/app/ev_router.py
+@@ -133,7 +133,7 @@
+                  path + (edge["to"],), closed, drive + leg_minutes, charge,
+                  energy + leg, distance + edge["distance_km"])
+         power_kw = nodes[node_id].get("charger_kw", 0)
+-        if power_kw > 0 and soc < MAX_SOC_PCT - 1e-9:
++        if False:
+             targets = set(CHARGE_TARGET_LEVELS)
+             for target, best in min_energy.items():
+                 need = best.get(node_id)

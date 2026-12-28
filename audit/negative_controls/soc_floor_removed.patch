@@ -1,0 +1,11 @@
+--- a/environment/app/energy_model.py
++++ b/environment/app/energy_model.py
+@@ -13,7 +13,7 @@
+ GRADE_KWH_PER_KM_PER_PCT = 0.011
+ MASS_KWH_PER_KM_PER_100KG = 0.012
+ MIN_FACTOR_KWH_PER_KM = 0.060
+-SOC_FLOOR_PCT = 15.0
++SOC_FLOOR_PCT = 5.0
+ MAX_SOC_PCT = 90.0
+ 
+ 

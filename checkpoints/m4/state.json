@@ -1,0 +1,7 @@
+{
+  "checkpoint": "M4",
+  "title": "M4 bay locking and V2 dispatch checkpoint",
+  "patch": "m4.patch",
+  "patch_sha256": "a493c940810ca2520b168efb741155e9e5ce9d299cfd46ec6935fd13308c70f9",
+  "seed": 416902
+}

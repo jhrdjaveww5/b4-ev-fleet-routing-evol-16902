@@ -1,0 +1,4 @@
+{"detail": "withheld during solve phase: tests, checkpoints, audit, milestones", "event": "trial_workspace_prepared", "timestamp_utc": "2026-12-28T17:43:49.844937+00:00", "tokens": null, "wait_ms": 4}
+{"detail": "solve.sh exit=0 output=reference solution applied", "event": "solve_phase", "timestamp_utc": "2026-12-28T17:43:49.891649+00:00", "tokens": null, "wait_ms": 46}
+{"detail": "exit=0 output=smoke ok 78.353 15.283", "event": "smoke_checks", "timestamp_utc": "2026-12-28T17:43:50.211479+00:00", "tokens": null, "wait_ms": 319}
+{"detail": "exit=0 tests_run=38 duration_s=0.876", "event": "grading_tests_mounted_and_run", "timestamp_utc": "2026-12-28T17:43:51.106698+00:00", "tokens": null, "wait_ms": 895}

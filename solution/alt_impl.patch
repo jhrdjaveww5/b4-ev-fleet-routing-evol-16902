@@ -1,0 +1,455 @@
+--- a/environment/app/energy_model.py
++++ b/environment/app/energy_model.py
+@@ -1,32 +1,56 @@
+-"""Energy estimation for the parcel fleet.
++"""Alternative EV energy model built on Decimal arithmetic.
+ 
+-Baseline behaviour (pre-evolution): a flat per-kilometre factor borrowed
+-from the ICE fuel model. Grade, parcel mass and the state-of-charge floor
+-are not yet modelled; the EV evolution task adds them.
++Coefficients live in one table so calibration changes touch a single
++place. The arithmetic path differs from the reference implementation
++while the published formula and rounding contract stay identical.
+ """
+ 
+-BASE_KWH_PER_KM = 0.165
++from decimal import Decimal, ROUND_HALF_UP
++
+ SOC_FLOOR_PCT = 15.0
++MAX_SOC_PCT = 90.0
++COEFFICIENTS = {
++    "base": Decimal("0.165"),
++    "grade": Decimal("0.011"),
++    "mass_per_100kg": Decimal("0.012"),
++    "minimum_factor": Decimal("0.060"),
++}
++CENT = Decimal("0.001")
+ 
+ 
+ class SocFloorBreach(ValueError):
+-    """Raised when a leg would arrive below the SoC floor (HTTP 422)."""
+-
+     status_code = 422
+ 
+ 
++def _q3(value):
++    return float(value.quantize(CENT, rounding=ROUND_HALF_UP))
++
++
++def drain_factor_kwh_per_km(grade_pct=0.0, parcel_mass_kg=0.0):
++    factor = (COEFFICIENTS["base"]
++              + COEFFICIENTS["grade"] * Decimal(str(grade_pct))
++              + COEFFICIENTS["mass_per_100kg"] * Decimal(str(parcel_mass_kg)) / Decimal(100))
++    return float(max(COEFFICIENTS["minimum_factor"], factor))
++
++
+ def leg_energy_kwh(distance_km, grade_pct=0.0, parcel_mass_kg=0.0):
+-    if distance_km < 0:
+-        raise ValueError("distance_km must be non-negative")
+-    return round(distance_km * BASE_KWH_PER_KM, 3)
++    if distance_km <= 0:
++        raise ValueError("distance_km must be positive")
++    if parcel_mass_kg < 0:
++        raise ValueError("parcel_mass_kg must be non-negative")
++    factor = Decimal(str(drain_factor_kwh_per_km(grade_pct, parcel_mass_kg)))
++    return _q3(Decimal(str(distance_km)) * factor)
+ 
+ 
+ def estimate_energy(distance_km, grade_pct, parcel_mass_kg, battery_kwh, start_soc_pct):
++    if battery_kwh <= 0:
++        raise ValueError("battery_kwh must be positive")
++    if start_soc_pct < 0.0 or start_soc_pct > 100.0:
++        raise ValueError("start_soc_pct must be within 0..100")
+     energy = leg_energy_kwh(distance_km, grade_pct, parcel_mass_kg)
+-    arrival = round(start_soc_pct - energy / battery_kwh * 100.0, 3)
+-    return {
+-        "energy_kwh": energy,
+-        "arrival_soc_pct": arrival,
+-        "soc_floor_pct": SOC_FLOOR_PCT,
+-        "feasible": True,
+-    }
++    arrival = _q3(Decimal(str(start_soc_pct))
++                  - Decimal(str(energy)) / Decimal(str(battery_kwh)) * Decimal(100))
++    if arrival < SOC_FLOOR_PCT - 1e-9:
++        raise SocFloorBreach("arrival SoC below floor")
++    return {"energy_kwh": energy, "arrival_soc_pct": arrival,
++            "soc_floor_pct": SOC_FLOOR_PCT, "feasible": True}
+--- a/environment/app/ev_router.py
++++ b/environment/app/ev_router.py
+@@ -1,62 +1,99 @@
+-"""Route planning over the seeded road graph.
++"""Alternative EV router: Dijkstra over (node, whole-percent SoC bucket).
+ 
+-Baseline behaviour (pre-evolution): fastest direct path by drive time.
+-Battery state, charger detours and charge time are not yet modelled.
++Charging advances one percent at a time at charger nodes, which makes
++the state graph finite and the search a plain shortest-path problem.
++Exact SoC rides along inside each label for reporting.
+ """
+ 
+ import heapq
++
++from .energy_model import MAX_SOC_PCT, SOC_FLOOR_PCT, leg_energy_kwh
+ 
+ 
+ class NoFeasibleRoute(ValueError):
+     status_code = 422
+ 
+ 
+-def _adjacency(graph):
++def plan_ev_route(graph, origin, destination, battery_kwh, start_soc_pct, parcel_mass_kg=0.0):
++    nodes = graph["nodes"]
++    if origin not in nodes or destination not in nodes:
++        raise NoFeasibleRoute("unknown origin or destination")
++    if battery_kwh <= 0:
++        raise ValueError("battery_kwh must be positive")
++    if not 0.0 <= start_soc_pct <= 100.0:
++        raise ValueError("start_soc_pct must be within 0..100")
++    if origin == destination:
++        return {"route": [origin], "charging_stops": [], "distance_km": 0.0,
++                "drive_minutes": 0.0, "charge_minutes": 0.0, "total_minutes": 0.0,
++                "energy_kwh": 0.0, "arrival_soc_pct": round(start_soc_pct, 3)}
+     adj = {}
+     for edge in graph["edges"]:
+         adj.setdefault(edge["from"], []).append(edge)
+     for edges in adj.values():
+-        edges.sort(key=lambda e: (e["to"], e["distance_km"]))
+-    return adj
++        edges.sort(key=lambda e: e["to"])
+ 
++    def bucket(soc):
++        return int(soc)
+ 
+-def plan_ev_route(graph, origin, destination, battery_kwh, start_soc_pct, parcel_mass_kg=0.0):
+-    nodes = graph["nodes"]
+-    if origin not in nodes or destination not in nodes:
+-        raise NoFeasibleRoute("unknown origin or destination")
+-    adj = _adjacency(graph)
+-    best = {origin: 0.0}
+-    prev = {}
+-    heap = [(0.0, origin)]
++    best = {(origin, bucket(start_soc_pct)): 0.0}
++    counter = 0
++    heap = [(0.0, counter, origin, float(start_soc_pct), (origin,), (),
++             0.0, 0.0, 0.0, 0.0)]
+     while heap:
+-        minutes, node = heapq.heappop(heap)
+-        if minutes > best.get(node, float("inf")):
++        (minutes, _c, node_id, soc, path, stops,
++         drive, charge, energy, distance) = heapq.heappop(heap)
++        if minutes > best.get((node_id, bucket(soc)), float("inf")) + 1e-9:
+             continue
+-        if node == destination:
+-            break
+-        for edge in adj.get(node, []):
+-            nxt = minutes + edge["distance_km"] / edge["speed_kmh"] * 60.0
+-            if nxt < best.get(edge["to"], float("inf")):
+-                best[edge["to"]] = nxt
+-                prev[edge["to"]] = (node, edge)
+-                heapq.heappush(heap, (nxt, edge["to"]))
+-    if destination not in best:
+-        raise NoFeasibleRoute("no path to destination")
+-    path = [destination]
+-    distance = 0.0
+-    while path[-1] != origin:
+-        node, edge = prev[path[-1]]
+-        distance += edge["distance_km"]
+-        path.append(node)
+-    path.reverse()
+-    drive = best[destination]
+-    return {
+-        "route": path,
+-        "charging_stops": [],
+-        "distance_km": round(distance, 3),
+-        "drive_minutes": round(drive, 3),
+-        "charge_minutes": 0.0,
+-        "total_minutes": round(drive, 3),
+-        "energy_kwh": round(distance * 0.165, 3),
+-        "arrival_soc_pct": round(start_soc_pct - distance * 0.165 / battery_kwh * 100.0, 3),
+-    }
++        if node_id == destination:
++            return {"route": list(path),
++                    "charging_stops": [dict(s) for s in stops],
++                    "distance_km": round(distance, 3),
++                    "drive_minutes": round(drive, 3),
++                    "charge_minutes": round(charge, 3),
++                    "total_minutes": round(minutes, 3),
++                    "energy_kwh": round(energy, 3),
++                    "arrival_soc_pct": round(soc, 3)}
++        for edge in adj.get(node_id, []):
++            leg = leg_energy_kwh(edge["distance_km"], edge["grade_pct"], parcel_mass_kg)
++            arrival = soc - leg / battery_kwh * 100.0
++            if arrival < SOC_FLOOR_PCT - 1e-9:
++                continue
++            leg_minutes = edge["distance_km"] / edge["speed_kmh"] * 60.0
++            nxt = minutes + leg_minutes
++            key = (edge["to"], bucket(arrival))
++            if nxt < best.get(key, float("inf")) - 1e-9:
++                best[key] = nxt
++                counter += 1
++                heapq.heappush(heap, (nxt, counter, edge["to"], arrival,
++                                      path + (edge["to"],), stops,
++                                      drive + leg_minutes, charge,
++                                      energy + leg, distance + edge["distance_km"]))
++        power = nodes[node_id].get("charger_kw", 0)
++        if power > 0 and soc < MAX_SOC_PCT - 1e-9:
++            target = min(MAX_SOC_PCT, float(bucket(soc) + 1))
++            if target > soc + 1e-9:
++                gained = (target - soc) / 100.0 * battery_kwh
++                charge_minutes = gained / power * 60.0
++                nxt = minutes + charge_minutes
++                key = (node_id, bucket(target))
++                if nxt < best.get(key, float("inf")) - 1e-9:
++                    best[key] = nxt
++                    if stops and stops[-1]["node_id"] == node_id and path[-1] == node_id \
++                            and abs(stops[-1]["depart_soc_pct"] - soc) < 0.01:
++                        merged = dict(stops[-1])
++                        merged["depart_soc_pct"] = round(target, 3)
++                        merged["charge_minutes"] = round(merged["charge_minutes"] + charge_minutes, 3)
++                        merged["energy_kwh"] = round(merged["energy_kwh"] + gained, 3)
++                        new_stops = stops[:-1] + (merged,)
++                    else:
++                        new_stops = stops + ({
++                            "node_id": node_id,
++                            "arrive_soc_pct": round(soc, 3),
++                            "depart_soc_pct": round(target, 3),
++                            "charge_minutes": round(charge_minutes, 3),
++                            "energy_kwh": round(gained, 3)},)
++                    counter += 1
++                    heapq.heappush(heap, (nxt, counter, node_id, target, path,
++                                          new_stops, drive, charge + charge_minutes,
++                                          energy, distance))
++    raise NoFeasibleRoute("no range-feasible route to destination")
+--- a/environment/app/charger_scheduler.py
++++ b/environment/app/charger_scheduler.py
+@@ -1,11 +1,12 @@
+-"""Charger bay reservations.
++"""Alternative bay scheduler: per-bay sorted interval lists.
+ 
+-Baseline behaviour (pre-evolution): reservations are appended without an
+-overlap check, so parallel dispatches can double-book a bay. The Postgres
+-schema already carries the exclusion constraint; the application layer
+-must honour the same half-open interval rule atomically.
++Overlap detection binary-searches the neighbouring intervals of the
++candidate window instead of scanning every reservation. A single lock
++still makes check-and-insert atomic for parallel dispatches.
+ """
+ 
++import bisect
++import threading
+ from datetime import datetime, timezone
+ 
+ 
+@@ -16,45 +17,101 @@
+ def parse_ts(value):
+     if isinstance(value, datetime):
+         return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+-    text = str(value).replace("Z", "+00:00")
+-    parsed = datetime.fromisoformat(text)
++    parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+     return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+ 
+ 
++def intervals_overlap(a_start, a_end, b_start, b_end):
++    return a_start < b_end and b_start < a_end
++
++
+ class BayStore:
+-    """In-memory bay reservation store used by the offline verifier."""
+-
+     def __init__(self, bay_ids):
+         self.bay_ids = list(bay_ids)
+-        self._reservations = []
++        self._by_bay = {bay: [] for bay in self.bay_ids}
+         self._seq = 0
++        self._lock = threading.Lock()
+ 
+     def reserve(self, bay_id, vehicle_id, arrive_ts, depart_ts):
+-        if bay_id not in self.bay_ids:
++        if bay_id not in self._by_bay:
+             raise ValueError("unknown bay_id")
+         arrive = parse_ts(arrive_ts)
+         depart = parse_ts(depart_ts)
+         if depart <= arrive:
+             raise ValueError("depart_ts must be after arrive_ts")
+-        self._seq += 1
+-        record = {
+-            "reservation_id": "RES-%04d" % self._seq,
+-            "bay_id": bay_id,
+-            "vehicle_id": vehicle_id,
+-            "arrive_ts": arrive.isoformat(),
+-            "depart_ts": depart.isoformat(),
+-            "status": "confirmed",
+-        }
+-        self._reservations.append(record)
+-        return dict(record)
++        with self._lock:
++            rows = self._by_bay[bay_id]
++            starts = [parse_ts(r["arrive_ts"]) for r in rows]
++            idx = bisect.bisect_right(starts, arrive)
++            neighbours = []
++            if idx > 0:
++                neighbours.append(rows[idx - 1])
++            if idx < len(rows):
++                neighbours.append(rows[idx])
++            for existing in neighbours:
++                if intervals_overlap(arrive, depart,
++                                     parse_ts(existing["arrive_ts"]),
++                                     parse_ts(existing["depart_ts"])):
++                    raise BayConflict("bay %s already booked in that window" % bay_id)
++            self._seq += 1
++            record = {"reservation_id": "RES-%04d" % self._seq,
++                      "bay_id": bay_id, "vehicle_id": vehicle_id,
++                      "arrive_ts": arrive.isoformat(),
++                      "depart_ts": depart.isoformat(), "status": "confirmed"}
++            rows.insert(idx, record)
++            return dict(record)
+ 
+     def cancel(self, reservation_id):
+-        before = len(self._reservations)
+-        self._reservations = [r for r in self._reservations if r["reservation_id"] != reservation_id]
+-        return len(self._reservations) != before
++        with self._lock:
++            for rows in self._by_bay.values():
++                for i, row in enumerate(rows):
++                    if row["reservation_id"] == reservation_id:
++                        del rows[i]
++                        return True
++            return False
+ 
+     def list_reservations(self, bay_id=None):
+-        rows = self._reservations
+-        if bay_id is not None:
+-            rows = [r for r in rows if r["bay_id"] == bay_id]
+-        return [dict(r) for r in rows]
++        with self._lock:
++            if bay_id is not None:
++                return [dict(r) for r in self._by_bay.get(bay_id, [])]
++            out = []
++            for bay in self.bay_ids:
++                out.extend(dict(r) for r in self._by_bay[bay])
++            return out
++
++
++class PostgresBayStore:
++    INSERT_SQL = (
++        "INSERT INTO bay_reservations "
++        "(reservation_id, bay_id, vehicle_id, arrive_ts, depart_ts) "
++        "VALUES (%s, %s, %s, %s, %s) RETURNING reservation_id"
++    )
++
++    def __init__(self, connect):
++        self._connect = connect
++        self._seq = 0
++        self._lock = threading.Lock()
++
++    def reserve(self, bay_id, vehicle_id, arrive_ts, depart_ts):
++        arrive = parse_ts(arrive_ts)
++        depart = parse_ts(depart_ts)
++        if depart <= arrive:
++            raise ValueError("depart_ts must be after arrive_ts")
++        with self._lock:
++            self._seq += 1
++            reservation_id = "RES-%04d" % self._seq
++        conn = self._connect()
++        try:
++            conn.cursor().execute(
++                self.INSERT_SQL, (reservation_id, bay_id, vehicle_id, arrive, depart))
++            conn.commit()
++        except Exception as exc:
++            conn.rollback()
++            if "exclusion" in str(exc).lower() or "bay_reservations" in str(exc):
++                raise BayConflict("bay %s already booked in that window" % bay_id)
++            raise
++        finally:
++            conn.close()
++        return {"reservation_id": reservation_id, "bay_id": bay_id,
++                "vehicle_id": vehicle_id, "arrive_ts": arrive.isoformat(),
++                "depart_ts": depart.isoformat(), "status": "confirmed"}
+--- a/environment/app/dispatch_api.py
++++ b/environment/app/dispatch_api.py
+@@ -2,7 +2,7 @@
+ 
+ V1 ICE manifests are a frozen contract: field set, values and canonical
+ JSON bytes must stay identical through the EV evolution. V2 EV dispatch
+-is the new surface added by the task.
++adds charging stops, arrival SoC and energy beside the same routing core.
+ """
+ 
+ import hashlib
+@@ -73,33 +73,51 @@
+     return json.dumps(payload, sort_keys=True, separators=(",", ":"))
+ 
+ 
++def _v2_dispatch(graph, payload):
++    plan = plan_ev_route(graph, payload["origin"], payload["destination"],
++                         payload["battery_kwh"], payload["start_soc_pct"],
++                         payload.get("parcel_mass_kg", 0.0))
++    digest = hashlib.sha256(
++        ("%s|%s|%s|%s|%s" % (payload["origin"], payload["destination"],
++                              payload.get("parcel_mass_kg", 0.0),
++                              payload["battery_kwh"],
++                              payload["start_soc_pct"])).encode("utf-8")).hexdigest()[:12]
++    return 200, {
++        "manifest_id": "EV-" + digest, "api_version": "v2", "vehicle_type": "EV",
++        "origin": payload["origin"], "destination": payload["destination"],
++        "route": plan["route"], "charging_stops": plan["charging_stops"],
++        "arrival_soc_pct": plan["arrival_soc_pct"], "energy_kwh": plan["energy_kwh"],
++        "distance_km": plan["distance_km"], "drive_minutes": plan["drive_minutes"],
++        "charge_minutes": plan["charge_minutes"], "eta_minutes": plan["total_minutes"],
++        "parcel_mass_kg": payload.get("parcel_mass_kg", 0.0),
++    }
++
++
+ def handle_request(method, path, payload, graph, store):
+-    """Framework-free request handler returning (status, body)."""
++    """Table-driven alternative handler returning (status, body)."""
+     payload = payload or {}
++    routes = {
++        ("POST", "/api/v1/dispatch"): lambda: (200, v1_dispatch(
++            graph, payload["origin"], payload["destination"],
++            payload.get("parcel_mass_kg", 0.0))),
++        ("POST", "/api/v1/energy/estimate"): lambda: (200, estimate_energy(
++            payload["distance_km"], payload.get("grade_pct", 0.0),
++            payload.get("parcel_mass_kg", 0.0), payload["battery_kwh"],
++            payload["start_soc_pct"])),
++        ("POST", "/api/v2/routes/ev"): lambda: (200, plan_ev_route(
++            graph, payload["origin"], payload["destination"],
++            payload["battery_kwh"], payload["start_soc_pct"],
++            payload.get("parcel_mass_kg", 0.0))),
++        ("POST", "/api/v2/chargers/reserve"): lambda: (201, store.reserve(
++            payload["bay_id"], payload["vehicle_id"],
++            payload["arrive_ts"], payload["depart_ts"])),
++        ("POST", "/api/v2/dispatch"): lambda: _v2_dispatch(graph, payload),
++    }
++    handler = routes.get((method, path))
++    if handler is None:
++        return 404, {"error": "not_found", "path": path}
+     try:
+-        if method == "POST" and path == "/api/v1/dispatch":
+-            body = v1_dispatch(graph, payload["origin"], payload["destination"],
+-                               payload.get("parcel_mass_kg", 0.0))
+-            return 200, body
+-        if method == "POST" and path == "/api/v1/energy/estimate":
+-            body = estimate_energy(
+-                payload["distance_km"], payload.get("grade_pct", 0.0),
+-                payload.get("parcel_mass_kg", 0.0), payload["battery_kwh"],
+-                payload["start_soc_pct"])
+-            return 200, body
+-        if method == "POST" and path == "/api/v2/routes/ev":
+-            body = plan_ev_route(
+-                graph, payload["origin"], payload["destination"],
+-                payload["battery_kwh"], payload["start_soc_pct"],
+-                payload.get("parcel_mass_kg", 0.0))
+-            return 200, body
+-        if method == "POST" and path == "/api/v2/chargers/reserve":
+-            body = store.reserve(payload["bay_id"], payload["vehicle_id"],
+-                                 payload["arrive_ts"], payload["depart_ts"])
+-            return 201, body
+-        if method == "POST" and path == "/api/v2/dispatch":
+-            return 501, {"error": "ev_dispatch_not_implemented"}
+-        return 404, {"error": "not_found", "path": path}
++        return handler()
+     except SocFloorBreach as exc:
+         return 422, {"error": "soc_floor_breach", "detail": str(exc)}
+     except NoFeasibleRoute as exc:

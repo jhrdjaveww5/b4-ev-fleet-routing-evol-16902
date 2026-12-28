@@ -1,0 +1,11 @@
+--- a/environment/app/dispatch_api.py
++++ b/environment/app/dispatch_api.py
+@@ -15,7 +15,7 @@
+ from .ev_router import NoFeasibleRoute, plan_ev_route
+ from .seed_roadgraph import build_graph
+ 
+-FUEL_LITRES_PER_KM = 0.082
++FUEL_LITRES_PER_KM = 0.090
+ 
+ 
+ def _shortest_time_path(graph, origin, destination):

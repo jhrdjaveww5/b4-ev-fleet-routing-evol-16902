@@ -1,0 +1,6 @@
+negative controls: 5/5 rejected
+ignore_grade exit_code=1 tests_run=32 duration_s=0.931 rejected=true
+soc_floor_removed exit_code=1 tests_run=32 duration_s=0.518 rejected=true
+double_book_bays exit_code=1 tests_run=32 duration_s=0.869 rejected=true
+no_charger_detour exit_code=1 tests_run=32 duration_s=0.235 rejected=true
+v1_manifest_drift exit_code=1 tests_run=32 duration_s=0.870 rejected=true

@@ -1,0 +1,310 @@
+{
+  "mutants": [
+    {
+      "id": "MUT-01",
+      "description": "SoC floor lowered",
+      "file": "environment/app/energy_model.py",
+      "status": "killed",
+      "killed": true,
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.597
+    },
+    {
+      "id": "MUT-02",
+      "description": "Base drain reduced",
+      "file": "environment/app/energy_model.py",
+      "status": "killed",
+      "killed": true,
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.87
+    },
+    {
+      "id": "MUT-03",
+      "description": "Grade term removed",
+      "file": "environment/app/energy_model.py",
+      "status": "killed",
+      "killed": true,
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.936
+    },
+    {
+      "id": "MUT-04",
+      "description": "Mass term removed",
+      "file": "environment/app/energy_model.py",
+      "status": "killed",
+      "killed": true,
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.579
+    },
+    {
+      "id": "MUT-05",
+      "description": "Downhill factor floor removed",
+      "file": "environment/app/energy_model.py",
+      "status": "killed",
+      "killed": true,
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.874
+    },
+    {
+      "id": "MUT-06",
+      "description": "Rounding coarsened to two decimals",
+      "file": "environment/app/energy_model.py",
+      "status": "killed",
+      "killed": true,
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.869
+    },
+    {
+      "id": "MUT-07",
+      "description": "Arrival exactly at floor rejected",
+      "file": "environment/app/energy_model.py",
+      "status": "killed",
+      "killed": true,
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.895
+    },
+    {
+      "id": "MUT-08",
+      "description": "Zero distance accepted",
+      "file": "environment/app/energy_model.py",
+      "status": "killed",
+      "killed": true,
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.86
+    },
+    {
+      "id": "MUT-09",
+      "description": "Arrival SoC sign flipped",
+      "file": "environment/app/energy_model.py",
+      "status": "killed",
+      "killed": true,
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.839
+    },
+    {
+      "id": "MUT-10",
+      "description": "Charge cap lowered to 70 percent",
+      "file": "environment/app/energy_model.py",
+      "status": "killed",
+      "killed": true,
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.754
+    },
+    {
+      "id": "MUT-11",
+      "description": "Charge minutes halved",
+      "file": "environment/app/ev_router.py",
+      "status": "killed",
+      "killed": true,
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.795
+    },
+    {
+      "id": "MUT-12",
+      "description": "Drive minutes understated",
+      "file": "environment/app/ev_router.py",
+      "status": "killed",
+      "killed": true,
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.748
+    },
+    {
+      "id": "MUT-13",
+      "description": "Router ignores SoC floor on edges",
+      "file": "environment/app/ev_router.py",
+      "status": "killed",
+      "killed": true,
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.715
+    },
+    {
+      "id": "MUT-14",
+      "description": "Exact-need charge targets removed",
+      "file": "environment/app/ev_router.py",
+      "status": "killed",
+      "killed": true,
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.472
+    },
+    {
+      "id": "MUT-15",
+      "description": "Router ignores parcel mass",
+      "file": "environment/app/ev_router.py",
+      "status": "killed",
+      "killed": true,
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.567
+    },
+    {
+      "id": "MUT-16",
+      "description": "Charger power rating ignored",
+      "file": "environment/app/ev_router.py",
+      "status": "killed",
+      "killed": true,
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.912
+    },
+    {
+      "id": "MUT-17",
+      "description": "Half-open adjacency treated as overlap",
+      "file": "environment/app/charger_scheduler.py",
+      "status": "killed",
+      "killed": true,
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.871
+    },
+    {
+      "id": "MUT-18",
+      "description": "Overlap check drops second comparison",
+      "file": "environment/app/charger_scheduler.py",
+      "status": "killed",
+      "killed": true,
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.889
+    },
+    {
+      "id": "MUT-19",
+      "description": "Bay identity ignored in overlap check",
+      "file": "environment/app/charger_scheduler.py",
+      "status": "killed",
+      "killed": true,
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.852
+    },
+    {
+      "id": "MUT-20",
+      "description": "Cancel always reports success",
+      "file": "environment/app/charger_scheduler.py",
+      "status": "killed",
+      "killed": true,
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.86
+    },
+    {
+      "id": "MUT-21",
+      "description": "Zero-length window accepted",
+      "file": "environment/app/charger_scheduler.py",
+      "status": "killed",
+      "killed": true,
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.931
+    },
+    {
+      "id": "MUT-22",
+      "description": "Unknown bay accepted",
+      "file": "environment/app/charger_scheduler.py",
+      "status": "killed",
+      "killed": true,
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.902
+    },
+    {
+      "id": "MUT-23",
+      "description": "V1 fuel factor drift",
+      "file": "environment/app/dispatch_api.py",
+      "status": "killed",
+      "killed": true,
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.976
+    },
+    {
+      "id": "MUT-24",
+      "description": "V1 manifest id truncated",
+      "file": "environment/app/dispatch_api.py",
+      "status": "killed",
+      "killed": true,
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.906
+    },
+    {
+      "id": "MUT-25",
+      "description": "SoC breach returns 200",
+      "file": "environment/app/dispatch_api.py",
+      "status": "killed",
+      "killed": true,
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.889
+    },
+    {
+      "id": "MUT-26",
+      "description": "Bay conflict returns 201",
+      "file": "environment/app/dispatch_api.py",
+      "status": "killed",
+      "killed": true,
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.869
+    },
+    {
+      "id": "MUT-27",
+      "description": "Unknown route returns 200",
+      "file": "environment/app/dispatch_api.py",
+      "status": "killed",
+      "killed": true,
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.84
+    },
+    {
+      "id": "MUT-28",
+      "description": "V2 eta omits charge minutes",
+      "file": "environment/app/dispatch_api.py",
+      "status": "killed",
+      "killed": true,
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.93
+    },
+    {
+      "id": "MUT-29",
+      "description": "V2 arrival SoC swapped with energy",
+      "file": "environment/app/dispatch_api.py",
+      "status": "killed",
+      "killed": true,
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.624
+    },
+    {
+      "id": "MUT-30",
+      "description": "Seeded charger count changed",
+      "file": "environment/app/seed_roadgraph.py",
+      "status": "killed",
+      "killed": true,
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.99
+    }
+  ],
+  "total": 30,
+  "killed": 30,
+  "survived": 0,
+  "kill_rate_pct": 100.0,
+  "duration_s": 25.946,
+  "suite": "tests/test_outputs.py via python3 -m unittest"
+}

@@ -1,0 +1,67 @@
+{
+  "task": "b4-ev-fleet-routing-evol-16902",
+  "milestones": [
+    {
+      "id": "M1",
+      "title": "ICE baseline, seeded road graph and V1 regressions",
+      "depends_on": [],
+      "checkpoint": "checkpoints/m1",
+      "modules": [
+        "seed_roadgraph.py",
+        "dispatch_api.py (V1)"
+      ],
+      "acceptance": "Seeded graph hash stable at 180 nodes, 18 chargers, 60 manifests; V1 manifest canonical bytes frozen."
+    },
+    {
+      "id": "M2",
+      "title": "Load and grade aware EV energy model with SoC floor",
+      "depends_on": [
+        "M1"
+      ],
+      "checkpoint": "checkpoints/m2",
+      "modules": [
+        "energy_model.py"
+      ],
+      "acceptance": "Exact kWh values for flat, grade, mass and downhill cases; arrival below 15.0 percent rejected, exactly 15.0 accepted."
+    },
+    {
+      "id": "M3",
+      "title": "Range-constrained charger detour router",
+      "depends_on": [
+        "M2"
+      ],
+      "checkpoint": "checkpoints/m3",
+      "modules": [
+        "ev_router.py"
+      ],
+      "acceptance": "Charger detour inserted before the floor; total minutes within 2 percent of brute force optimum on the fixture graph."
+    },
+    {
+      "id": "M4",
+      "title": "Atomic bay locking and V2 dispatch surface",
+      "depends_on": [
+        "M3"
+      ],
+      "checkpoint": "checkpoints/m4",
+      "modules": [
+        "charger_scheduler.py",
+        "dispatch_api.py"
+      ],
+      "acceptance": "16 parallel overlapping reservations yield 1 success and 15 conflicts; V2 manifest consistent with router; V1 bytes unchanged."
+    }
+  ],
+  "edges": [
+    [
+      "M1",
+      "M2"
+    ],
+    [
+      "M2",
+      "M3"
+    ],
+    [
+      "M3",
+      "M4"
+    ]
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "controls": [
+    {
+      "control": "ignore_grade",
+      "description": "Energy model ignores road grade",
+      "patch": "audit/negative_controls/ignore_grade.patch",
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.931,
+      "rejected": true
+    },
+    {
+      "control": "soc_floor_removed",
+      "description": "SoC floor lowered so breaching legs pass",
+      "patch": "audit/negative_controls/soc_floor_removed.patch",
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.518,
+      "rejected": true
+    },
+    {
+      "control": "double_book_bays",
+      "description": "Bay overlap check disabled so bays double-book",
+      "patch": "audit/negative_controls/double_book_bays.patch",
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.869,
+      "rejected": true
+    },
+    {
+      "control": "no_charger_detour",
+      "description": "Router never charges, so range-constrained trips fail",
+      "patch": "audit/negative_controls/no_charger_detour.patch",
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.235,
+      "rejected": true
+    },
+    {
+      "control": "v1_manifest_drift",
+      "description": "V1 ICE manifest values drift from the frozen contract",
+      "patch": "audit/negative_controls/v1_manifest_drift.patch",
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.87,
+      "rejected": true
+    }
+  ],
+  "total": 5,
+  "rejected": 5
+}

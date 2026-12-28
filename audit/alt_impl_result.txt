@@ -1,0 +1,31 @@
+alt_impl
+command: /usr/bin/python3 -m unittest discover -s tests -v
+exit_code: 0
+tests_run: 38
+duration_s: 1.404
+output_tail:
+test_rounding_half_up_three_decimals (test_outputs.EnergyModelTests.test_rounding_half_up_three_decimals) ... ok
+test_soc_floor_breach_rejected (test_outputs.EnergyModelTests.test_soc_floor_breach_rejected) ... ok
+test_schema_has_exclusion_constraint (test_outputs.FixtureAndSchemaTests.test_schema_has_exclusion_constraint) ... ok
+test_seeded_graph_shape_and_hash (test_outputs.FixtureAndSchemaTests.test_seeded_graph_shape_and_hash) ... ok
+test_charge_above_seventy_percent_when_leg_demands (test_outputs.RouterTests.test_charge_above_seventy_percent_when_leg_demands) ... ok
+test_charger_detour_inserted_before_floor (test_outputs.RouterTests.test_charger_detour_inserted_before_floor) ... ok
+test_deterministic_repeat (test_outputs.RouterTests.test_deterministic_repeat) ... ok
+test_detour_within_two_percent_of_brute_force (test_outputs.RouterTests.test_detour_within_two_percent_of_brute_force) ... ok
+test_direct_route_needs_no_stop (test_outputs.RouterTests.test_direct_route_needs_no_stop) ... ok
+test_infeasible_and_unknown_rejected (test_outputs.RouterTests.test_infeasible_and_unknown_rejected) ... ok
+test_mass_increases_energy (test_outputs.RouterTests.test_mass_increases_energy) ... ok
+test_seeded_graph_route_with_charging (test_outputs.RouterTests.test_seeded_graph_route_with_charging) ... ok
+test_cancel_frees_bay (test_outputs.SchedulerTests.test_cancel_frees_bay) ... ok
+test_earlier_window_after_later_booking_allowed (test_outputs.SchedulerTests.test_earlier_window_after_later_booking_allowed) ... ok
+test_half_open_adjacency_allowed (test_outputs.SchedulerTests.test_half_open_adjacency_allowed) ... ok
+test_invalid_window_and_bay_rejected (test_outputs.SchedulerTests.test_invalid_window_and_bay_rejected) ... ok
+test_other_bay_same_window_allowed (test_outputs.SchedulerTests.test_other_bay_same_window_allowed) ... ok
+test_postgres_store_maps_exclusion_violation (test_outputs.SchedulerTests.test_postgres_store_maps_exclusion_violation) ... ok
+test_reserve_and_overlap_conflict (test_outputs.SchedulerTests.test_reserve_and_overlap_conflict) ... ok
+test_sixteen_parallel_dispatches_one_winner (test_outputs.SchedulerTests.test_sixteen_parallel_dispatches_one_winner) ... ok
+
+----------------------------------------------------------------------
+Ran 38 tests in 1.255s
+
+OK

@@ -1,0 +1,11 @@
+--- a/environment/app/charger_scheduler.py
++++ b/environment/app/charger_scheduler.py
+@@ -25,7 +25,7 @@
+ 
+ 
+ def intervals_overlap(a_start, a_end, b_start, b_end):
+-    return a_start < b_end and b_start < a_end
++    return False
+ 
+ 
+ class BayStore:

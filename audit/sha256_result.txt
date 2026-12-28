@@ -1,0 +1,1 @@
+sha256sum -c audit/SHA256SUMS exit_code=0 files_ok=61 files_listed=61

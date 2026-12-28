@@ -1,0 +1,41 @@
+id: b4-ev-fleet-routing-evol-16902
+title: "Map and travel cross-module evolution: EV fleet routing"
+category: B4
+difficulty: hard
+domain: "map and travel"
+task_type: "cross-module feature evolution"
+horizon: "ultra long horizon"
+description: >
+  Evolve an ICE parcel-routing engine across four coupled modules to add
+  load and grade aware EV energy modelling, range-constrained charger
+  detours, atomic charger bay locking and V1-compatible manifests.
+environment:
+  image: "python:3.12-slim"
+  database_image: "postgres:16-alpine"
+  compose_file: docker-compose.yml
+  working_dir: /workspace
+  network: offline
+  resources:
+    cpus: 2
+    memory_mb: 1536
+  seed: 416902
+instruction_file: instruction.md
+solution:
+  solve_script: solution/solve.sh
+  reference_patch: solution/reference.patch
+  alt_impl_patch: solution/alt_impl.patch
+tests:
+  entry: tests/test_outputs.py
+  anti_cheat: tests/test_anti_cheat.py
+  runner: "python3 -m unittest discover -s tests -v"
+milestones:
+  dag: milestones/DAG.json
+  trace: milestones/trace.jsonl
+  checkpoints: checkpoints
+audit:
+  verify_script: audit/verify_all.sh
+  mutation_report: audit/mutation_report.json
+timeouts:
+  agent_seconds: 187200
+  verifier_seconds: 2700
+license: MIT

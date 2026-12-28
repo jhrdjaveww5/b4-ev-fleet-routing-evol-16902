@@ -1,0 +1,267 @@
+--- a/environment/app/energy_model.py
++++ b/environment/app/energy_model.py
+@@ -1,12 +1,20 @@
+-"""Energy estimation for the parcel fleet.
++"""EV energy model: load and grade aware kWh drain with a SoC floor.
+ 
+-Baseline behaviour (pre-evolution): a flat per-kilometre factor borrowed
+-from the ICE fuel model. Grade, parcel mass and the state-of-charge floor
+-are not yet modelled; the EV evolution task adds them.
++Drain per kilometre combines a base term, a grade term and a parcel mass
++term. Steep descents cannot push the factor below a rolling-resistance
++floor. Energy is rounded half-up to three decimals, matching the
++NUMERIC(8, 3) columns in the Postgres schema. A leg whose arrival state
++of charge would fall below 15.0 percent is rejected.
+ """
+ 
++from decimal import Decimal, ROUND_HALF_UP
++
+ BASE_KWH_PER_KM = 0.165
++GRADE_KWH_PER_KM_PER_PCT = 0.011
++MASS_KWH_PER_KM_PER_100KG = 0.012
++MIN_FACTOR_KWH_PER_KM = 0.060
+ SOC_FLOOR_PCT = 15.0
++MAX_SOC_PCT = 90.0
+ 
+ 
+ class SocFloorBreach(ValueError):
+@@ -15,15 +23,35 @@
+     status_code = 422
+ 
+ 
++def _round3(value):
++    return float(Decimal(str(value)).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP))
++
++
++def drain_factor_kwh_per_km(grade_pct=0.0, parcel_mass_kg=0.0):
++    factor = (BASE_KWH_PER_KM
++              + GRADE_KWH_PER_KM_PER_PCT * grade_pct
++              + MASS_KWH_PER_KM_PER_100KG * (parcel_mass_kg / 100.0))
++    return max(MIN_FACTOR_KWH_PER_KM, factor)
++
++
+ def leg_energy_kwh(distance_km, grade_pct=0.0, parcel_mass_kg=0.0):
+-    if distance_km < 0:
+-        raise ValueError("distance_km must be non-negative")
+-    return round(distance_km * BASE_KWH_PER_KM, 3)
++    if distance_km <= 0:
++        raise ValueError("distance_km must be positive")
++    if parcel_mass_kg < 0:
++        raise ValueError("parcel_mass_kg must be non-negative")
++    return _round3(distance_km * drain_factor_kwh_per_km(grade_pct, parcel_mass_kg))
+ 
+ 
+ def estimate_energy(distance_km, grade_pct, parcel_mass_kg, battery_kwh, start_soc_pct):
++    if battery_kwh <= 0:
++        raise ValueError("battery_kwh must be positive")
++    if not 0.0 <= start_soc_pct <= 100.0:
++        raise ValueError("start_soc_pct must be within 0..100")
+     energy = leg_energy_kwh(distance_km, grade_pct, parcel_mass_kg)
+-    arrival = round(start_soc_pct - energy / battery_kwh * 100.0, 3)
++    arrival = _round3(start_soc_pct - energy / battery_kwh * 100.0)
++    if arrival < SOC_FLOOR_PCT - 1e-9:
++        raise SocFloorBreach(
++            "arrival SoC %.3f%% breaches the %.1f%% floor" % (arrival, SOC_FLOOR_PCT))
+     return {
+         "energy_kwh": energy,
+         "arrival_soc_pct": arrival,
+--- a/environment/app/ev_router.py
++++ b/environment/app/ev_router.py
+@@ -1,10 +1,21 @@
+-"""Route planning over the seeded road graph.
++"""Range-constrained EV routing with fast-charger detours.
+ 
+-Baseline behaviour (pre-evolution): fastest direct path by drive time.
+-Battery state, charger detours and charge time are not yet modelled.
++Search is A* over Pareto labels (elapsed minutes, state of charge) per
++node: a label is dropped only when another label at the same node is
++both no slower and no lower on charge. Driving an edge is legal only
++when arrival SoC stays at or above the 15.0 percent floor. At a charger
++the search may charge to a small set of target levels, including the
++exact level needed to reach each other charger or the destination at
++the floor, which keeps detours within a tight margin of optimal while
++the label count stays small on the 180-node seeded graph.
+ """
+ 
+ import heapq
++import math
++
++from .energy_model import MAX_SOC_PCT, SOC_FLOOR_PCT, leg_energy_kwh
++
++CHARGE_TARGET_LEVELS = (50.0, 65.0, 80.0, 90.0)
+ 
+ 
+ class NoFeasibleRoute(ValueError):
+@@ -20,43 +31,138 @@
+     return adj
+ 
+ 
++def _min_energy_to_targets(graph, targets, parcel_mass_kg):
++    """Minimum drive energy from every node to each target (reverse Dijkstra)."""
++    reverse = {}
++    for edge in graph["edges"]:
++        energy = leg_energy_kwh(edge["distance_km"], edge["grade_pct"], parcel_mass_kg)
++        reverse.setdefault(edge["to"], []).append((edge["from"], energy))
++    result = {}
++    for target in targets:
++        best = {target: 0.0}
++        heap = [(0.0, target)]
++        while heap:
++            energy, node = heapq.heappop(heap)
++            if energy > best.get(node, float("inf")):
++                continue
++            for prev_node, leg in reverse.get(node, []):
++                nxt = energy + leg
++                if nxt < best.get(prev_node, float("inf")):
++                    best[prev_node] = nxt
++                    heapq.heappush(heap, (nxt, prev_node))
++        result[target] = best
++    return result
++
++
+ def plan_ev_route(graph, origin, destination, battery_kwh, start_soc_pct, parcel_mass_kg=0.0):
+     nodes = graph["nodes"]
+     if origin not in nodes or destination not in nodes:
+         raise NoFeasibleRoute("unknown origin or destination")
++    if battery_kwh <= 0:
++        raise ValueError("battery_kwh must be positive")
++    if not 0.0 <= start_soc_pct <= 100.0:
++        raise ValueError("start_soc_pct must be within 0..100")
++    if origin == destination:
++        return {
++            "route": [origin], "charging_stops": [], "distance_km": 0.0,
++            "drive_minutes": 0.0, "charge_minutes": 0.0, "total_minutes": 0.0,
++            "energy_kwh": 0.0, "arrival_soc_pct": round(start_soc_pct, 3),
++        }
+     adj = _adjacency(graph)
+-    best = {origin: 0.0}
+-    prev = {}
+-    heap = [(0.0, origin)]
++    chargers = [n for n, v in nodes.items() if v.get("charger_kw", 0) > 0]
++    min_energy = _min_energy_to_targets(graph, chargers + [destination], parcel_mass_kg)
++    max_speed = max((e["speed_kmh"] for e in graph["edges"]), default=1)
++    dest = nodes[destination]
++
++    def heuristic(node_id):
++        node = nodes[node_id]
++        straight = math.hypot(node.get("x_km", 0.0) - dest.get("x_km", 0.0),
++                              node.get("y_km", 0.0) - dest.get("y_km", 0.0))
++        return straight / max_speed * 60.0
++
++    frontier = {}
++
++    def dominated(node_id, minutes, soc):
++        for kept_minutes, kept_soc in frontier.get(node_id, []):
++            if kept_minutes <= minutes + 1e-9 and kept_soc >= soc - 1e-9:
++                return True
++        return False
++
++    def remember(node_id, minutes, soc):
++        kept = [(m, s) for m, s in frontier.get(node_id, [])
++                if not (minutes <= m + 1e-9 and soc >= s - 1e-9)]
++        kept.append((minutes, soc))
++        frontier[node_id] = kept
++
++    counter = 0
++    heap = []
++
++    def push(minutes, node_id, soc, path, stops, drive, charge, energy, distance):
++        nonlocal counter
++        if dominated(node_id, minutes, soc):
++            return
++        remember(node_id, minutes, soc)
++        counter += 1
++        heapq.heappush(heap, (minutes + heuristic(node_id), minutes, node_id,
++                              -soc, counter, soc, path, stops, drive, charge,
++                              energy, distance))
++
++    push(0.0, origin, float(start_soc_pct), (origin,), (), 0.0, 0.0, 0.0, 0.0)
+     while heap:
+-        minutes, node = heapq.heappop(heap)
+-        if minutes > best.get(node, float("inf")):
+-            continue
+-        if node == destination:
+-            break
+-        for edge in adj.get(node, []):
+-            nxt = minutes + edge["distance_km"] / edge["speed_kmh"] * 60.0
+-            if nxt < best.get(edge["to"], float("inf")):
+-                best[edge["to"]] = nxt
+-                prev[edge["to"]] = (node, edge)
+-                heapq.heappush(heap, (nxt, edge["to"]))
+-    if destination not in best:
+-        raise NoFeasibleRoute("no path to destination")
+-    path = [destination]
+-    distance = 0.0
+-    while path[-1] != origin:
+-        node, edge = prev[path[-1]]
+-        distance += edge["distance_km"]
+-        path.append(node)
+-    path.reverse()
+-    drive = best[destination]
+-    return {
+-        "route": path,
+-        "charging_stops": [],
+-        "distance_km": round(distance, 3),
+-        "drive_minutes": round(drive, 3),
+-        "charge_minutes": 0.0,
+-        "total_minutes": round(drive, 3),
+-        "energy_kwh": round(distance * 0.165, 3),
+-        "arrival_soc_pct": round(start_soc_pct - distance * 0.165 / battery_kwh * 100.0, 3),
+-    }
++        (_f, minutes, node_id, _neg, _c, soc, path, stops,
++         drive, charge, energy, distance) = heapq.heappop(heap)
++        if node_id == destination:
++            return {
++                "route": list(path),
++                "charging_stops": [{k: v for k, v in s.items() if not k.startswith("_")} for s in stops],
++                "distance_km": round(distance, 3),
++                "drive_minutes": round(drive, 3),
++                "charge_minutes": round(charge, 3),
++                "total_minutes": round(minutes, 3),
++                "energy_kwh": round(energy, 3),
++                "arrival_soc_pct": round(soc, 3),
++            }
++        for edge in adj.get(node_id, []):
++            leg = leg_energy_kwh(edge["distance_km"], edge["grade_pct"], parcel_mass_kg)
++            arrival_soc = soc - leg / battery_kwh * 100.0
++            if arrival_soc < SOC_FLOOR_PCT - 1e-9:
++                continue
++            leg_minutes = edge["distance_km"] / edge["speed_kmh"] * 60.0
++            closed = tuple(dict(s, _open=False) if s.get("_open") else s for s in stops)
++            push(minutes + leg_minutes, edge["to"], arrival_soc,
++                 path + (edge["to"],), closed, drive + leg_minutes, charge,
++                 energy + leg, distance + edge["distance_km"])
++        power_kw = nodes[node_id].get("charger_kw", 0)
++        if power_kw > 0 and soc < MAX_SOC_PCT - 1e-9:
++            targets = set(CHARGE_TARGET_LEVELS)
++            for target, best in min_energy.items():
++                need = best.get(node_id)
++                if need is not None:
++                    targets.add(min(MAX_SOC_PCT, SOC_FLOOR_PCT + need / battery_kwh * 100.0))
++            for target_soc in sorted(targets):
++                if target_soc > MAX_SOC_PCT + 1e-9:
++                    continue
++                if target_soc <= soc + 0.05:
++                    continue
++                gained_kwh = (target_soc - soc) / 100.0 * battery_kwh
++                charge_minutes = gained_kwh / power_kw * 60.0
++                if stops and stops[-1]["node_id"] == node_id and path[-1] == node_id \
++                        and stops[-1].get("_open"):
++                    merged = dict(stops[-1])
++                    merged["depart_soc_pct"] = round(target_soc, 3)
++                    merged["charge_minutes"] = round(merged["charge_minutes"] + charge_minutes, 3)
++                    merged["energy_kwh"] = round(merged["energy_kwh"] + gained_kwh, 3)
++                    new_stops = stops[:-1] + (merged,)
++                else:
++                    stop = {
++                        "node_id": node_id,
++                        "arrive_soc_pct": round(soc, 3),
++                        "depart_soc_pct": round(target_soc, 3),
++                        "charge_minutes": round(charge_minutes, 3),
++                        "energy_kwh": round(gained_kwh, 3),
++                        "_open": True,
++                    }
++                    new_stops = stops + (stop,)
++                push(minutes + charge_minutes, node_id, target_soc, path,
++                     new_stops, drive, charge + charge_minutes, energy, distance)
++    raise NoFeasibleRoute("no range-feasible route to destination")
