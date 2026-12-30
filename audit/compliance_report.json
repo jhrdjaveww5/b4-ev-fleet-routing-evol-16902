@@ -21,12 +21,12 @@
     "static_orphans_zero": true
   },
   "duplicate_files": [],
-  "duplicate_line_rate": 0.196,
+  "duplicate_line_rate": 0.1982,
   "fake_artifacts": [],
   "fake_phrases": [],
   "ok": true,
   "orphan_modules": [],
-  "patch_similarity": 0.4308,
+  "patch_similarity": 0.4306,
   "reachable_modules": [
     "app",
     "app.cache_store",
@@ -51,14 +51,15 @@
     "app.tariff",
     "app.telemetry",
     "app.time_windows",
-    "app.validation"
+    "app.validation",
+    "fleet_routing"
   ],
   "runtime_missing_modules": [],
   "spoiler_phrases": [],
   "sql_files": [
     "db/init/001_fleet_schema.sql"
   ],
-  "src_bytes": 121061,
-  "src_files": 24,
+  "src_bytes": 131530,
+  "src_files": 25,
   "unfair_patterns": []
 }

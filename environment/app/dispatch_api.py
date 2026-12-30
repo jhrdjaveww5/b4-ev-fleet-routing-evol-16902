@@ -15,38 +15,26 @@ import json
 import os
 import sys
 
-from . import cache_store as cache_module
-from . import charger_scheduler as scheduler_module
-from . import config as config_module
-from . import energy_model as energy_module
-from . import errors as errors_module
-from . import ev_router as router_module
-from . import fleet_registry as fleet_module
-from . import geo as geo_module
-from . import graph_index as graph_index_module
-from . import health as health_module
-from . import http_service as http_module
-from . import live_infra as live_module
-from . import manifest_store as manifest_module
-from . import metrics as metrics_module
-from . import persistence as persistence_module
-from . import reservation_policy as policy_module
-from . import route_report as report_module
-from . import seed_roadgraph as seed_module
-from . import tariff as tariff_module
-from . import telemetry as telemetry_module
-from . import time_windows as windows_module
-from . import validation as validation_module
-from .cache_store import TtlCache
-from .charger_scheduler import BayConflict, BayStore
-from .config import load_settings
-from .energy_model import SocFloorBreach, estimate_energy
-from .ev_router import NoFeasibleRoute, plan_ev_route
-from .health import service_health
-from .manifest_store import ManifestStore
-from .metrics import MetricsRegistry
-from .seed_roadgraph import build_graph
-from .telemetry import TelemetryBuffer
+from app import (
+    cache_store, charger_scheduler, config, energy_model,
+    errors, ev_router, fleet_registry, geo,
+    graph_index, health, http_service, live_infra,
+    manifest_store, metrics, persistence, reservation_policy,
+    route_report, seed_roadgraph, tariff, telemetry,
+    time_windows, validation,
+)
+from app.cache_store import TtlCache
+from app.charger_scheduler import BayConflict, BayStore
+from app.config import load_settings
+from app.energy_model import SocFloorBreach, estimate_energy
+from app.ev_router import NoFeasibleRoute, plan_ev_route
+from app.health import service_health
+from app.manifest_store import ManifestStore
+from app.metrics import MetricsRegistry
+from app.seed_roadgraph import build_graph
+from app.telemetry import TelemetryBuffer
+
+live_module = live_infra
 
 FUEL_LITRES_PER_KM = 0.082
 
@@ -120,7 +108,7 @@ def handle_request(method, path, payload, graph, store):
     try:
         if method == "GET" and path == "/health":
             body = service_health(graph, store, SETTINGS, GRAPH_CACHE, METRICS)
-            live = live_module.health_status()
+            live = live_infra.health_status()
             body.update(live)
             body["ok"] = bool(live["ok"] and body["status"] == "healthy")
             return (200 if body["ok"] else 503), body
@@ -137,7 +125,7 @@ def handle_request(method, path, payload, graph, store):
             body = v1_dispatch(graph, payload["origin"], payload["destination"],
                                payload.get("parcel_mass_kg", 0.0))
             MANIFESTS.record(body)
-            live_module.persist_manifest(body, graph)
+            live_infra.persist_manifest(body, graph)
             return 200, body
         if method == "POST" and path == "/api/v1/energy/estimate":
             body = estimate_energy(
@@ -175,7 +163,7 @@ def service_snapshot(graph, store):
     """Operational snapshot joining health, metrics and manifest history."""
     return {
         "health": service_health(graph, store, SETTINGS, GRAPH_CACHE, METRICS),
-        "live": live_module.health_status(),
+        "live": live_infra.health_status(),
         "metrics": METRICS.snapshot(),
         "telemetry": TELEMETRY.summary(),
         "manifests": MANIFESTS.summary(),
@@ -191,12 +179,12 @@ def platform_snapshot(graph, store):
     error mapping, time windows, geography and live service flags so
     operators can see the whole service state from one endpoint.
     """
-    index = graph_index_module.GraphIndex(graph)
+    index = graph_index.GraphIndex(graph)
     origin_id = sorted(graph["nodes"])[0]
     destination_id = sorted(graph["nodes"])[-1]
     origin = graph["nodes"][origin_id]
     destination = graph["nodes"][destination_id]
-    registry = fleet_module.FleetRegistry()
+    registry = fleet_registry.FleetRegistry()
     registry.register("EV-PLATFORM-1", "EV", "DEPOT-CENTRAL",
                       battery_kwh=60.0, payload_capacity_kg=900.0)
     registry.register("ICE-PLATFORM-1", "ICE", "DEPOT-CENTRAL",
@@ -211,7 +199,7 @@ def platform_snapshot(graph, store):
         "energy_kwh": 0.0,
         "arrival_soc_pct": 80.0,
     }
-    cache = cache_module.cache_from_env({})
+    cache = cache_store.cache_from_env({})
     try:
         cache.setex("fleet:platform:probe", 60, "ready")
         cache_value = cache.get("fleet:platform:probe")
@@ -220,7 +208,7 @@ def platform_snapshot(graph, store):
         cache.delete("fleet:platform:probe")
     finally:
         cache.close()
-    window = windows_module.make_window(
+    window = time_windows.make_window(
         "2027-01-01T08:00:00Z", "2027-01-01T09:00:00Z")
     reservations = store.list_reservations()
     bays = [
@@ -230,87 +218,87 @@ def platform_snapshot(graph, store):
     ]
     return {
         "version": "3.0.0",
-        "settings": config_module.load_settings({}).redacted(),
-        "graph": seed_module.graph_summary(graph),
-        "graph_sha256": seed_module.graph_sha256(graph),
+        "settings": config.load_settings({}).redacted(),
+        "graph": seed_roadgraph.graph_summary(graph),
+        "graph_sha256": seed_roadgraph.graph_sha256(graph),
         "graph_index": index.summary(),
         "graph_problems": index.integrity_problems(),
         "nearest_chargers": [
             row["node_id"] for row in index.nearest_chargers(origin_id, limit=3)],
         "hop_distance": index.hop_distance(origin_id, destination_id),
         "geo": {
-            "distance_km": round(geo_module.distance_km(origin, destination), 3),
+            "distance_km": round(geo.distance_km(origin, destination), 3),
             "bearing_degrees": round(
-                geo_module.bearing_degrees(origin, destination), 3),
-            "centroid": geo_module.centroid(graph["nodes"].values()),
-            "bounding_box": geo_module.bounding_box(graph["nodes"].values()),
-            "grid_cell": geo_module.grid_cell(origin),
+                geo.bearing_degrees(origin, destination), 3),
+            "centroid": geo.centroid(graph["nodes"].values()),
+            "bounding_box": geo.bounding_box(graph["nodes"].values()),
+            "grid_cell": geo.grid_cell(origin),
         },
         "fleet": registry.summary(),
         "fleet_pick": registry.pick_for_manifest(120.0),
         "energy": {
-            "charge_energy_kwh": energy_module.charge_energy_kwh(20.0, 80.0, 60.0),
-            "charge_minutes": energy_module.charge_duration_minutes(
+            "charge_energy_kwh": energy_model.charge_energy_kwh(20.0, 80.0, 60.0),
+            "charge_minutes": energy_model.charge_duration_minutes(
                 20.0, 80.0, 60.0, 120),
-            "usable_kwh": energy_module.usable_energy_kwh(60.0, 80.0),
+            "usable_kwh": energy_model.usable_energy_kwh(60.0, 80.0),
         },
         "router": {
-            "chargers": router_module.charger_nodes(graph),
-            "connected": router_module.route_is_connected(graph, [origin_id]),
-            "distance_km": router_module.route_distance_km(graph, [origin_id]),
+            "chargers": ev_router.charger_nodes(graph),
+            "connected": ev_router.route_is_connected(graph, [origin_id]),
+            "distance_km": ev_router.route_distance_km(graph, [origin_id]),
         },
         "scheduler": {
             "reservations": len(reservations),
-            "summary": scheduler_module.summarise_reservations(reservations),
+            "summary": charger_scheduler.summarise_reservations(reservations),
         },
         "policy": {
-            "window": policy_module.validate_booking_window(
+            "window": reservation_policy.validate_booking_window(
                 "2027-01-01T08:00:00Z", "2027-01-01T08:45:00Z"),
-            "suggested": policy_module.suggested_departure(
+            "suggested": reservation_policy.suggested_departure(
                 "2027-01-01T08:00:00Z", 24.0, 120),
-            "ranked_bays": policy_module.rank_bays(
+            "ranked_bays": reservation_policy.rank_bays(
                 bays, reservations,
                 "2027-01-01T08:00:00Z", "2027-01-01T08:45:00Z")[:3],
         },
         "tariff": {
-            "rate": [tariff_module.rate_for_hour(8)[0], float(tariff_module.rate_for_hour(8)[1])],
-            "session": tariff_module.session_cost(24.0, 8),
-            "statement": tariff_module.monthly_statement(
-                [tariff_module.session_cost(24.0, 8)]),
+            "rate": [tariff.rate_for_hour(8)[0], float(tariff.rate_for_hour(8)[1])],
+            "session": tariff.session_cost(24.0, 8),
+            "statement": tariff.monthly_statement(
+                [tariff.session_cost(24.0, 8)]),
         },
-        "report": report_module.summarise(graph, sample_plan),
-        "report_text": report_module.render_text(
-            report_module.summarise(graph, sample_plan)),
-        "manifests": manifest_module.ManifestStore().summary(),
-        "metrics": metrics_module.MetricsRegistry().snapshot(),
-        "telemetry": telemetry_module.describe([1.0, 2.0, 3.0]),
-        "health": health_module.service_health(graph, store),
+        "report": route_report.summarise(graph, sample_plan),
+        "report_text": route_report.render_text(
+            route_report.summarise(graph, sample_plan)),
+        "manifests": manifest_store.ManifestStore().summary(),
+        "metrics": metrics.MetricsRegistry().snapshot(),
+        "telemetry": telemetry.describe([1.0, 2.0, 3.0]),
+        "health": health.service_health(graph, store),
         "cache": {"value": cache_value, "members": cache_members},
         "persistence": {
-            "tables": list(persistence_module.TABLES),
-            "bay_rows": len(persistence_module.charger_bay_rows(graph)),
+            "tables": list(persistence.TABLES),
+            "bay_rows": len(persistence.charger_bay_rows(graph)),
             "seed_batches": [
                 len(rows)
-                for _sql, rows in persistence_module.seed_statements(graph)],
+                for _sql, rows in persistence.seed_statements(graph)],
         },
         "validation": {
-            "vehicle_id": validation_module.clean_identifier(
+            "vehicle_id": validation.clean_identifier(
                 " EV-PLATFORM-1 ", "vehicle_id"),
-            "soc_pct": validation_module.percentage(80.0),
-            "page": validation_module.page_slice([1, 2, 3], 2, 0),
+            "soc_pct": validation.percentage(80.0),
+            "page": validation.page_slice([1, 2, 3], 2, 0),
         },
         "errors": {
-            "conflict_status": errors_module.status_for_code("bay_conflict"),
-            "client_error": errors_module.is_client_error(409),
+            "conflict_status": errors.status_for_code("bay_conflict"),
+            "client_error": errors.is_client_error(409),
         },
         "windows": {
-            "minutes": windows_module.duration_minutes(window),
-            "overlaps": windows_module.overlaps(window, window),
-            "utilisation": windows_module.utilisation(
+            "minutes": time_windows.duration_minutes(window),
+            "overlaps": time_windows.overlaps(window, window),
+            "utilisation": time_windows.utilisation(
                 [window], "2027-01-01T08:00:00Z", "2027-01-01T10:00:00Z"),
         },
-        "http_routes": http_module.route_table(),
-        "live": live_module.environment_flags(),
+        "http_routes": http_service.route_table(),
+        "live": live_infra.environment_flags(),
     }
 
 
@@ -330,7 +318,7 @@ def make_http_server(host, port, graph=None, store=None):
     def request_callback(method, path, payload):
         return handle_request(method, path, payload, graph, store)
 
-    return http_module.make_server(host, port, request_callback)
+    return http_service.make_server(host, port, request_callback)
 
 
 def serve(host=None, port=None):
@@ -338,7 +326,7 @@ def serve(host=None, port=None):
     settings = load_settings()
     graph = build_graph(settings.graph_seed)
     store = default_store(graph)
-    live_module.seed_live_graph(graph)
+    live_infra.seed_live_graph(graph)
     server = make_http_server(
         host or settings.host, port or settings.port, graph, store)
     try:
@@ -355,10 +343,10 @@ def main(argv=None):
     if args and args[0] == "snapshot":
         graph = build_graph()
         store = default_store(graph)
-        seeded = live_module.seed_live_graph(graph)
+        seeded = live_infra.seed_live_graph(graph)
         snapshot = platform_snapshot(graph, store)
         snapshot["seeded"] = seeded
-        snapshot["live_health"] = live_module.health_status()
+        snapshot["live_health"] = live_infra.health_status()
         print(canonical_json(snapshot))
         return 0
     host = None

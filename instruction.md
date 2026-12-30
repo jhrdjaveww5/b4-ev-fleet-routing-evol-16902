@@ -14,7 +14,10 @@ access and redis==5.2.1 for Redis access. The compose stack defines
 five services on an internal bridge network. The db service runs
 postgres:16.4-alpine and loads the single SQL file under db/init. The
 cache service runs redis:7.2-alpine. The api service runs the real
-ThreadingHTTPServer application on port 8080. The solve service mounts
+ThreadingHTTPServer application on port 8080 through the main entry
+environment/fleet_routing.py, which imports every app submodule by
+plain absolute name and calls each one while assembling its runtime
+manifest on startup. The solve service mounts
 only the starting source under environment. The verify service waits
 for db, cache and api to report healthy, then runs the full test
 suite with REQUIRE_LIVE_INFRA=1, PGHOST=db, REDIS_HOST=cache and

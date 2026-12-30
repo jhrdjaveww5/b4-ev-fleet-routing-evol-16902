@@ -377,7 +377,7 @@
  def summarise_reservations(reservations):
 --- a/environment/app/dispatch_api.py
 +++ b/environment/app/dispatch_api.py
-@@ -112,53 +112,86 @@
+@@ -100,53 +100,86 @@
      return json.dumps(payload, sort_keys=True, separators=(",", ":"))
  
  
@@ -404,7 +404,7 @@
 +        eta_minutes=plan["total_minutes"],
 +        parcel_mass_kg=payload.get("parcel_mass_kg", 0.0))
 +    MANIFESTS.record(manifest)
-+    live_module.persist_manifest(manifest, graph)
++    live_infra.persist_manifest(manifest, graph)
 +    return 200, manifest
 +
 +
@@ -419,7 +419,7 @@
 +
 +    def health():
 +        body = service_health(graph, store, SETTINGS, GRAPH_CACHE, METRICS)
-+        live = live_module.health_status()
++        live = live_infra.health_status()
 +        body.update(live)
 +        body["ok"] = bool(live["ok"] and body["status"] == "healthy")
 +        return (200 if body["ok"] else 503), body
@@ -428,13 +428,13 @@
 +        body = v1_dispatch(graph, payload["origin"], payload["destination"],
 +                           payload.get("parcel_mass_kg", 0.0))
 +        MANIFESTS.record(body)
-+        live_module.persist_manifest(body, graph)
++        live_infra.persist_manifest(body, graph)
 +        return 200, body
 +
 +    def reserve():
 +        body = store.reserve(payload["bay_id"], payload["vehicle_id"],
 +                             payload["arrive_ts"], payload["depart_ts"])
-+        live_module.persist_reservation(body, graph)
++        live_infra.persist_reservation(body, graph)
 +        return 201, body
 +
 +    routes = {
@@ -464,7 +464,7 @@
      try:
 -        if method == "GET" and path == "/health":
 -            body = service_health(graph, store, SETTINGS, GRAPH_CACHE, METRICS)
--            live = live_module.health_status()
+-            live = live_infra.health_status()
 -            body.update(live)
 -            body["ok"] = bool(live["ok"] and body["status"] == "healthy")
 -            return (200 if body["ok"] else 503), body
@@ -481,7 +481,7 @@
 -            body = v1_dispatch(graph, payload["origin"], payload["destination"],
 -                               payload.get("parcel_mass_kg", 0.0))
 -            MANIFESTS.record(body)
--            live_module.persist_manifest(body, graph)
+-            live_infra.persist_manifest(body, graph)
 -            return 200, body
 -        if method == "POST" and path == "/api/v1/energy/estimate":
 -            body = estimate_energy(

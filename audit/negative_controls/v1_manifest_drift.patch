@@ -1,8 +1,8 @@
 --- a/environment/app/dispatch_api.py
 +++ b/environment/app/dispatch_api.py
-@@ -48,7 +48,7 @@
- from .seed_roadgraph import build_graph
- from .telemetry import TelemetryBuffer
+@@ -36,7 +36,7 @@
+ 
+ live_module = live_infra
  
 -FUEL_LITRES_PER_KM = 0.082
 +FUEL_LITRES_PER_KM = 0.090

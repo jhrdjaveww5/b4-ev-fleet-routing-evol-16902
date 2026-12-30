@@ -1,3 +1,186 @@
+--- a/environment/app/charger_scheduler.py
++++ b/environment/app/charger_scheduler.py
+@@ -1,10 +1,14 @@
+-"""Charger bay reservations for depot operations.
++"""Atomic charger bay reservations.
+ 
+-Reservations occupy half-open windows on named bays. The in-memory store
+-serves the running process and the Postgres store writes the same
+-records to the durable schema.
++The offline store mirrors the Postgres GiST exclusion constraint in
++db/init/001_fleet_schema.sql: intervals are half-open [arrive, depart), so a
++booking that starts exactly when another ends is legal, and the
++check-and-insert sequence runs under one lock so parallel dispatches
++keeps one confirmed booking per bay window. PostgresBayStore issues the same insert
++against the real table and maps the exclusion violation to BayConflict.
+ """
+ 
++import threading
+ from datetime import datetime, timezone
+ 
+ 
+@@ -20,13 +24,18 @@
+     return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+ 
+ 
++def intervals_overlap(a_start, a_end, b_start, b_end):
++    return a_start < b_end and b_start < a_end
++
++
+ class BayStore:
+-    """In-memory bay reservation store used by the offline verifier."""
++    """Thread-safe in-memory bay reservation store for offline runs."""
+ 
+     def __init__(self, bay_ids):
+         self.bay_ids = list(bay_ids)
+         self._reservations = []
+         self._seq = 0
++        self._lock = threading.Lock()
+ 
+     def reserve(self, bay_id, vehicle_id, arrive_ts, depart_ts):
+         if bay_id not in self.bay_ids:
+@@ -35,29 +44,85 @@
+         depart = parse_ts(depart_ts)
+         if depart <= arrive:
+             raise ValueError("depart_ts must be after arrive_ts")
+-        self._seq += 1
+-        record = {
+-            "reservation_id": "RES-%04d" % self._seq,
++        with self._lock:
++            for existing in self._reservations:
++                if existing["bay_id"] != bay_id:
++                    continue
++                if intervals_overlap(arrive, depart,
++                                     parse_ts(existing["arrive_ts"]),
++                                     parse_ts(existing["depart_ts"])):
++                    raise BayConflict(
++                        "bay %s already booked in that window" % bay_id)
++            self._seq += 1
++            record = {
++                "reservation_id": "RES-%04d" % self._seq,
++                "bay_id": bay_id,
++                "vehicle_id": vehicle_id,
++                "arrive_ts": arrive.isoformat(),
++                "depart_ts": depart.isoformat(),
++                "status": "confirmed",
++            }
++            self._reservations.append(record)
++            return dict(record)
++
++    def cancel(self, reservation_id):
++        with self._lock:
++            before = len(self._reservations)
++            self._reservations = [r for r in self._reservations
++                                  if r["reservation_id"] != reservation_id]
++            return len(self._reservations) != before
++
++    def list_reservations(self, bay_id=None):
++        with self._lock:
++            rows = list(self._reservations)
++        if bay_id is not None:
++            rows = [r for r in rows if r["bay_id"] == bay_id]
++        return [dict(r) for r in rows]
++
++
++class PostgresBayStore:
++    """Same contract backed by the bay_reservations exclusion constraint."""
++
++    INSERT_SQL = (
++        "INSERT INTO bay_reservations "
++        "(reservation_id, bay_id, vehicle_id, arrive_ts, depart_ts) "
++        "VALUES (%s, %s, %s, %s, %s) RETURNING reservation_id"
++    )
++
++    def __init__(self, connect):
++        self._connect = connect
++        self._seq = 0
++        self._lock = threading.Lock()
++
++    def reserve(self, bay_id, vehicle_id, arrive_ts, depart_ts):
++        arrive = parse_ts(arrive_ts)
++        depart = parse_ts(depart_ts)
++        if depart <= arrive:
++            raise ValueError("depart_ts must be after arrive_ts")
++        with self._lock:
++            self._seq += 1
++            reservation_id = "RES-%04d" % self._seq
++        conn = self._connect()
++        try:
++            cursor = conn.cursor()
++            cursor.execute(self.INSERT_SQL,
++                           (reservation_id, bay_id, vehicle_id, arrive, depart))
++            conn.commit()
++        except Exception as exc:
++            conn.rollback()
++            if "exclusion" in str(exc).lower() or "bay_reservations" in str(exc):
++                raise BayConflict("bay %s already booked in that window" % bay_id)
++            raise
++        finally:
++            conn.close()
++        return {
++            "reservation_id": reservation_id,
+             "bay_id": bay_id,
+             "vehicle_id": vehicle_id,
+             "arrive_ts": arrive.isoformat(),
+             "depart_ts": depart.isoformat(),
+             "status": "confirmed",
+         }
+-        self._reservations.append(record)
+-        return dict(record)
+-
+-    def cancel(self, reservation_id):
+-        before = len(self._reservations)
+-        self._reservations = [r for r in self._reservations if r["reservation_id"] != reservation_id]
+-        return len(self._reservations) != before
+-
+-    def list_reservations(self, bay_id=None):
+-        rows = self._reservations
+-        if bay_id is not None:
+-            rows = [r for r in rows if r["bay_id"] == bay_id]
+-        return [dict(r) for r in rows]
+-
+ 
+ 
+ def summarise_reservations(reservations):
+--- a/environment/app/dispatch_api.py
++++ b/environment/app/dispatch_api.py
+@@ -145,7 +145,35 @@
+             live_module.persist_reservation(body, graph)
+             return 201, body
+         if method == "POST" and path == "/api/v2/dispatch":
+-            return 501, {"error": "ev_dispatch_not_implemented"}
++            plan = plan_ev_route(
++                graph, payload["origin"], payload["destination"],
++                payload["battery_kwh"], payload["start_soc_pct"],
++                payload.get("parcel_mass_kg", 0.0))
++            digest = hashlib.sha256(
++                ("%s|%s|%s|%s|%s" % (payload["origin"], payload["destination"],
++                                      payload.get("parcel_mass_kg", 0.0),
++                                      payload["battery_kwh"],
++                                      payload["start_soc_pct"])).encode("utf-8")
++            ).hexdigest()[:12]
++            body = {
++                "manifest_id": "EV-" + digest,
++                "api_version": "v2",
++                "vehicle_type": "EV",
++                "origin": payload["origin"],
++                "destination": payload["destination"],
++                "route": plan["route"],
++                "charging_stops": plan["charging_stops"],
++                "arrival_soc_pct": plan["arrival_soc_pct"],
++                "energy_kwh": plan["energy_kwh"],
++                "distance_km": plan["distance_km"],
++                "drive_minutes": plan["drive_minutes"],
++                "charge_minutes": plan["charge_minutes"],
++                "eta_minutes": plan["total_minutes"],
++                "parcel_mass_kg": payload.get("parcel_mass_kg", 0.0),
++            }
++            MANIFESTS.record(body)
++            live_module.persist_manifest(body, graph)
++            return 200, body
+         return 404, {"error": "not_found", "path": path}
+     except SocFloorBreach as exc:
+         return 422, {"error": "soc_floor_breach", "detail": str(exc)}
 --- a/environment/app/energy_model.py
 +++ b/environment/app/energy_model.py
 @@ -1,11 +1,20 @@
@@ -276,186 +459,3 @@
  
  
  def charger_nodes(graph):
---- a/environment/app/charger_scheduler.py
-+++ b/environment/app/charger_scheduler.py
-@@ -1,10 +1,14 @@
--"""Charger bay reservations for depot operations.
-+"""Atomic charger bay reservations.
- 
--Reservations occupy half-open windows on named bays. The in-memory store
--serves the running process and the Postgres store writes the same
--records to the durable schema.
-+The offline store mirrors the Postgres GiST exclusion constraint in
-+db/init/001_fleet_schema.sql: intervals are half-open [arrive, depart), so a
-+booking that starts exactly when another ends is legal, and the
-+check-and-insert sequence runs under one lock so parallel dispatches
-+keeps one confirmed booking per bay window. PostgresBayStore issues the same insert
-+against the real table and maps the exclusion violation to BayConflict.
- """
- 
-+import threading
- from datetime import datetime, timezone
- 
- 
-@@ -20,13 +24,18 @@
-     return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
- 
- 
-+def intervals_overlap(a_start, a_end, b_start, b_end):
-+    return a_start < b_end and b_start < a_end
-+
-+
- class BayStore:
--    """In-memory bay reservation store used by the offline verifier."""
-+    """Thread-safe in-memory bay reservation store for offline runs."""
- 
-     def __init__(self, bay_ids):
-         self.bay_ids = list(bay_ids)
-         self._reservations = []
-         self._seq = 0
-+        self._lock = threading.Lock()
- 
-     def reserve(self, bay_id, vehicle_id, arrive_ts, depart_ts):
-         if bay_id not in self.bay_ids:
-@@ -35,29 +44,85 @@
-         depart = parse_ts(depart_ts)
-         if depart <= arrive:
-             raise ValueError("depart_ts must be after arrive_ts")
--        self._seq += 1
--        record = {
--            "reservation_id": "RES-%04d" % self._seq,
-+        with self._lock:
-+            for existing in self._reservations:
-+                if existing["bay_id"] != bay_id:
-+                    continue
-+                if intervals_overlap(arrive, depart,
-+                                     parse_ts(existing["arrive_ts"]),
-+                                     parse_ts(existing["depart_ts"])):
-+                    raise BayConflict(
-+                        "bay %s already booked in that window" % bay_id)
-+            self._seq += 1
-+            record = {
-+                "reservation_id": "RES-%04d" % self._seq,
-+                "bay_id": bay_id,
-+                "vehicle_id": vehicle_id,
-+                "arrive_ts": arrive.isoformat(),
-+                "depart_ts": depart.isoformat(),
-+                "status": "confirmed",
-+            }
-+            self._reservations.append(record)
-+            return dict(record)
-+
-+    def cancel(self, reservation_id):
-+        with self._lock:
-+            before = len(self._reservations)
-+            self._reservations = [r for r in self._reservations
-+                                  if r["reservation_id"] != reservation_id]
-+            return len(self._reservations) != before
-+
-+    def list_reservations(self, bay_id=None):
-+        with self._lock:
-+            rows = list(self._reservations)
-+        if bay_id is not None:
-+            rows = [r for r in rows if r["bay_id"] == bay_id]
-+        return [dict(r) for r in rows]
-+
-+
-+class PostgresBayStore:
-+    """Same contract backed by the bay_reservations exclusion constraint."""
-+
-+    INSERT_SQL = (
-+        "INSERT INTO bay_reservations "
-+        "(reservation_id, bay_id, vehicle_id, arrive_ts, depart_ts) "
-+        "VALUES (%s, %s, %s, %s, %s) RETURNING reservation_id"
-+    )
-+
-+    def __init__(self, connect):
-+        self._connect = connect
-+        self._seq = 0
-+        self._lock = threading.Lock()
-+
-+    def reserve(self, bay_id, vehicle_id, arrive_ts, depart_ts):
-+        arrive = parse_ts(arrive_ts)
-+        depart = parse_ts(depart_ts)
-+        if depart <= arrive:
-+            raise ValueError("depart_ts must be after arrive_ts")
-+        with self._lock:
-+            self._seq += 1
-+            reservation_id = "RES-%04d" % self._seq
-+        conn = self._connect()
-+        try:
-+            cursor = conn.cursor()
-+            cursor.execute(self.INSERT_SQL,
-+                           (reservation_id, bay_id, vehicle_id, arrive, depart))
-+            conn.commit()
-+        except Exception as exc:
-+            conn.rollback()
-+            if "exclusion" in str(exc).lower() or "bay_reservations" in str(exc):
-+                raise BayConflict("bay %s already booked in that window" % bay_id)
-+            raise
-+        finally:
-+            conn.close()
-+        return {
-+            "reservation_id": reservation_id,
-             "bay_id": bay_id,
-             "vehicle_id": vehicle_id,
-             "arrive_ts": arrive.isoformat(),
-             "depart_ts": depart.isoformat(),
-             "status": "confirmed",
-         }
--        self._reservations.append(record)
--        return dict(record)
--
--    def cancel(self, reservation_id):
--        before = len(self._reservations)
--        self._reservations = [r for r in self._reservations if r["reservation_id"] != reservation_id]
--        return len(self._reservations) != before
--
--    def list_reservations(self, bay_id=None):
--        rows = self._reservations
--        if bay_id is not None:
--            rows = [r for r in rows if r["bay_id"] == bay_id]
--        return [dict(r) for r in rows]
--
- 
- 
- def summarise_reservations(reservations):
---- a/environment/app/dispatch_api.py
-+++ b/environment/app/dispatch_api.py
-@@ -157,7 +157,35 @@
-             live_module.persist_reservation(body, graph)
-             return 201, body
-         if method == "POST" and path == "/api/v2/dispatch":
--            return 501, {"error": "ev_dispatch_not_implemented"}
-+            plan = plan_ev_route(
-+                graph, payload["origin"], payload["destination"],
-+                payload["battery_kwh"], payload["start_soc_pct"],
-+                payload.get("parcel_mass_kg", 0.0))
-+            digest = hashlib.sha256(
-+                ("%s|%s|%s|%s|%s" % (payload["origin"], payload["destination"],
-+                                      payload.get("parcel_mass_kg", 0.0),
-+                                      payload["battery_kwh"],
-+                                      payload["start_soc_pct"])).encode("utf-8")
-+            ).hexdigest()[:12]
-+            body = {
-+                "manifest_id": "EV-" + digest,
-+                "api_version": "v2",
-+                "vehicle_type": "EV",
-+                "origin": payload["origin"],
-+                "destination": payload["destination"],
-+                "route": plan["route"],
-+                "charging_stops": plan["charging_stops"],
-+                "arrival_soc_pct": plan["arrival_soc_pct"],
-+                "energy_kwh": plan["energy_kwh"],
-+                "distance_km": plan["distance_km"],
-+                "drive_minutes": plan["drive_minutes"],
-+                "charge_minutes": plan["charge_minutes"],
-+                "eta_minutes": plan["total_minutes"],
-+                "parcel_mass_kg": payload.get("parcel_mass_kg", 0.0),
-+            }
-+            MANIFESTS.record(body)
-+            live_module.persist_manifest(body, graph)
-+            return 200, body
-         return 404, {"error": "not_found", "path": path}
-     except SocFloorBreach as exc:
-         return 422, {"error": "soc_floor_breach", "detail": str(exc)}

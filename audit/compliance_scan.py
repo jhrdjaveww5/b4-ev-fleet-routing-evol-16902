@@ -61,7 +61,7 @@ def imported_modules(path):
 def static_orphans(sources):
     by_name = {module_name(path): path for path in sources}
     reachable = set()
-    stack = ["app.dispatch_api"]
+    stack = ["fleet_routing"]
     while stack:
         name = stack.pop()
         if name in reachable or name not in by_name:
@@ -81,7 +81,7 @@ def static_orphans(sources):
 def runtime_orphans(sources):
     sys.path.insert(0, str(ENVIRONMENT))
     called_files = set()
-    source_text = str(SOURCE)
+    source_text = str(ENVIRONMENT)
 
     def tracer(frame, event, arg):
         if event == "call":
@@ -90,14 +90,11 @@ def runtime_orphans(sources):
                 called_files.add(pathlib.Path(filename).resolve())
         return tracer
 
-    from app import dispatch_api
-    from app.seed_roadgraph import build_graph
+    import fleet_routing
 
-    graph = build_graph()
-    store = dispatch_api.default_store(graph)
     sys.settrace(tracer)
     try:
-        dispatch_api.platform_snapshot(graph, store)
+        fleet_routing.runtime_manifest()
     finally:
         sys.settrace(None)
     expected = {
@@ -145,7 +142,7 @@ def main():
     parser.add_argument("--out-dir", default="")
     args = parser.parse_args()
 
-    sources = sorted(SOURCE.glob("*.py"))
+    sources = sorted(ENVIRONMENT.glob("*.py")) + sorted(SOURCE.glob("*.py"))
     src_bytes = sum(path.stat().st_size for path in sources)
     orphans, reachable = static_orphans(sources)
     runtime_missing = runtime_orphans(sources)

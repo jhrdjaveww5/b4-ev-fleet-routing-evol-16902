@@ -1,11 +1,11 @@
 nop
-command: /tmp/venv16902/bin/python -B -m unittest discover -s tests -v
+command: /usr/bin/python3 -B -m unittest discover -s tests -v
 exit_code: 1
 tests_run: 77
-duration_s: 0.739
+duration_s: 0.766
 output_tail:
 Traceback (most recent call last):
-  File "/tmp/evfleet-4z53q180/repo/tests/test_outputs.py", line 196, in test_seeded_graph_route_with_charging
+  File "/tmp/evfleet-8bm1c5tl/repo/tests/test_outputs.py", line 196, in test_seeded_graph_route_with_charging
     self.assertGreaterEqual(len(plan["charging_stops"]), 1)
 AssertionError: 0 not greater than or equal to 1
 
@@ -13,7 +13,7 @@ AssertionError: 0 not greater than or equal to 1
 FAIL: test_reserve_and_overlap_conflict (test_outputs.SchedulerTests.test_reserve_and_overlap_conflict)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/evfleet-4z53q180/repo/tests/test_outputs.py", line 212, in test_reserve_and_overlap_conflict
+  File "/tmp/evfleet-8bm1c5tl/repo/tests/test_outputs.py", line 212, in test_reserve_and_overlap_conflict
     with self.assertRaises(BayConflict):
 AssertionError: BayConflict not raised
 
@@ -21,11 +21,11 @@ AssertionError: BayConflict not raised
 FAIL: test_sixteen_parallel_dispatches_one_winner (test_outputs.SchedulerTests.test_sixteen_parallel_dispatches_one_winner)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/evfleet-4z53q180/repo/tests/test_outputs.py", line 265, in test_sixteen_parallel_dispatches_one_winner
+  File "/tmp/evfleet-8bm1c5tl/repo/tests/test_outputs.py", line 265, in test_sixteen_parallel_dispatches_one_winner
     self.assertEqual(outcomes.count("created"), 1)
 AssertionError: 16 != 1
 
 ----------------------------------------------------------------------
-Ran 77 tests in 0.472s
+Ran 77 tests in 0.492s
 
 FAILED (failures=15, errors=1, skipped=1)

@@ -1,6 +1,6 @@
 negative controls: 5/5 rejected
-ignore_grade exit_code=1 tests_run=32 duration_s=1.009 rejected=true
-soc_floor_removed exit_code=1 tests_run=32 duration_s=0.566 rejected=true
-double_book_bays exit_code=1 tests_run=32 duration_s=1.004 rejected=true
-no_charger_detour exit_code=1 tests_run=32 duration_s=0.320 rejected=true
-v1_manifest_drift exit_code=1 tests_run=32 duration_s=0.925 rejected=true
+ignore_grade exit_code=1 tests_run=32 duration_s=1.003 rejected=true
+soc_floor_removed exit_code=1 tests_run=32 duration_s=0.593 rejected=true
+double_book_bays exit_code=1 tests_run=32 duration_s=0.959 rejected=true
+no_charger_detour exit_code=1 tests_run=32 duration_s=0.308 rejected=true
+v1_manifest_drift exit_code=1 tests_run=32 duration_s=0.975 rejected=true

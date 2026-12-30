@@ -17,6 +17,8 @@ environment:
   cache_image: "redis:7.2-alpine"
   compose_file: docker-compose.yml
   working_dir: /app/environment
+  entrypoint: "python3 -m fleet_routing serve --host 0.0.0.0 --port 8080"
+  entry_module: environment/fleet_routing.py
   network: internal
   resources:
     cpus: 2

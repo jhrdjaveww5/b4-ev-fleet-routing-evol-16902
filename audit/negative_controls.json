@@ -6,7 +6,7 @@
       "patch": "audit/negative_controls/ignore_grade.patch",
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 1.009,
+      "duration_s": 1.003,
       "rejected": true
     },
     {
@@ -15,7 +15,7 @@
       "patch": "audit/negative_controls/soc_floor_removed.patch",
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.566,
+      "duration_s": 0.593,
       "rejected": true
     },
     {
@@ -24,7 +24,7 @@
       "patch": "audit/negative_controls/double_book_bays.patch",
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 1.004,
+      "duration_s": 0.959,
       "rejected": true
     },
     {
@@ -33,7 +33,7 @@
       "patch": "audit/negative_controls/no_charger_detour.patch",
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.32,
+      "duration_s": 0.308,
       "rejected": true
     },
     {
@@ -42,7 +42,7 @@
       "patch": "audit/negative_controls/v1_manifest_drift.patch",
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.925,
+      "duration_s": 0.975,
       "rejected": true
     }
   ],

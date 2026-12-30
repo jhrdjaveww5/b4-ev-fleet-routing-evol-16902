@@ -10,11 +10,11 @@
       "check_script": "checkpoints/m1/verify.sh",
       "exit_code": 0,
       "tests_run": 2,
-      "wait_ms": 549,
+      "wait_ms": 565,
       "passed": true,
       "output_tail": [
         "----------------------------------------------------------------------",
-        "Ran 1 test in 0.011s",
+        "Ran 1 test in 0.009s",
         "",
         "OK",
         "m1 checkpoint replay passed"
@@ -30,7 +30,7 @@
       "check_script": "checkpoints/m2/verify.sh",
       "exit_code": 0,
       "tests_run": 7,
-      "wait_ms": 355,
+      "wait_ms": 373,
       "passed": true,
       "output_tail": [
         "----------------------------------------------------------------------",
@@ -50,11 +50,11 @@
       "check_script": "checkpoints/m3/verify.sh",
       "exit_code": 0,
       "tests_run": 15,
-      "wait_ms": 852,
+      "wait_ms": 850,
       "passed": true,
       "output_tail": [
         "----------------------------------------------------------------------",
-        "Ran 8 tests in 0.237s",
+        "Ran 8 tests in 0.231s",
         "",
         "OK",
         "m3 checkpoint replay passed"
@@ -70,11 +70,11 @@
       "check_script": "checkpoints/m4/verify.sh",
       "exit_code": 0,
       "tests_run": 60,
-      "wait_ms": 2411,
+      "wait_ms": 2708,
       "passed": true,
       "output_tail": [
-        "  \"src_bytes\": 131656,",
-        "  \"src_files\": 24,",
+        "  \"src_bytes\": 142125,",
+        "  \"src_files\": 25,",
         "  \"unfair_patterns\": []",
         "}",
         "m4 checkpoint replay passed"

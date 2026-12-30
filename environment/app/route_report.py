@@ -5,7 +5,7 @@ the verifier reads the consistency checks. All three views derive from
 the same plan dictionary the router returns.
 """
 
-from .tariff import estimate_route_charging_cost
+from app.tariff import estimate_route_charging_cost
 
 
 def leg_rows(graph, route):

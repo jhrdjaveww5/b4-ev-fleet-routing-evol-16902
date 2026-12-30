@@ -8,7 +8,7 @@ the depot dashboard.
 
 from datetime import timedelta
 
-from .time_windows import duration_minutes, make_window, parse_instant, utilisation
+from app.time_windows import duration_minutes, make_window, parse_instant, utilisation
 
 MIN_SESSION_MINUTES = 10
 MAX_SESSION_MINUTES = 240

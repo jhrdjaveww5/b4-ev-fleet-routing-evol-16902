@@ -422,7 +422,7 @@
  def summarise_reservations(reservations):
 --- a/environment/app/dispatch_api.py
 +++ b/environment/app/dispatch_api.py
-@@ -157,7 +157,35 @@
+@@ -145,7 +145,35 @@
              live_module.persist_reservation(body, graph)
              return 201, body
          if method == "POST" and path == "/api/v2/dispatch":

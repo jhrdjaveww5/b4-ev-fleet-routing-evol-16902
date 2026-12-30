@@ -59,7 +59,9 @@ This builds the application image, starts PostgreSQL 16.4 and Redis
 7.2 on an internal bridge network, waits for the api service health
 probe, and runs the full suite including live integration tests. The
 application image contains only requirements.lock, environment/,
-db/init/, fixtures/ and instruction.md. Tests, solution, checkpoints
+db/init/, fixtures/, instruction.md and LICENSE. The process entry
+is environment/fleet_routing.py, which imports every app submodule
+and assembles a runtime manifest before serving. Tests, solution, checkpoints
 and audit material are not copied into the image. The solve service
 mounts only environment/.
 

@@ -8,8 +8,8 @@ record; this view serves the running process and its health checks.
 import copy
 import threading
 
-from .errors import ConflictProblem, UnknownResourceProblem
-from .validation import page_slice
+from app.errors import ConflictProblem, UnknownResourceProblem
+from app.validation import page_slice
 
 MANIFEST_STATUSES = ("issued", "accepted", "en_route", "delivered", "cancelled")
 _TRANSITIONS = {

@@ -17,17 +17,17 @@
   "nop": {
     "exit_code": 1,
     "tests_run": 77,
-    "duration_s": 0.739
+    "duration_s": 0.766
   },
   "oracle": {
     "exit_code": 0,
     "tests_run": 77,
-    "duration_s": 1.459
+    "duration_s": 1.474
   },
   "alt_impl": {
     "exit_code": 0,
     "tests_run": 77,
-    "duration_s": 1.888
+    "duration_s": 1.915
   },
   "negative_controls": {
     "rejected": 5,
@@ -37,16 +37,16 @@
     "killed": 34,
     "total": 34,
     "kill_rate_pct": 100.0,
-    "duration_s": 34.827
+    "duration_s": 32.848
   },
   "compliance": {
-    "src_files": 24,
-    "src_bytes": 121061,
+    "src_files": 25,
+    "src_bytes": 131530,
     "orphan_modules": [],
-    "duplicate_line_rate": 0.196,
-    "patch_similarity": 0.4308
+    "duplicate_line_rate": 0.1982,
+    "patch_similarity": 0.4306
   },
   "graph_sha256": "dc53c4409c27f17f076a84a59c526db0e9b853821c693be7c832922a9b9a8e84",
-  "sha256_files": 98,
-  "duration_s": 49.129
+  "sha256_files": 99,
+  "duration_s": 48.342
 }

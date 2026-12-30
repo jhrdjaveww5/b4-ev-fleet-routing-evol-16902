@@ -1,8 +1,8 @@
 alt_impl
-command: /tmp/venv16902/bin/python -B -m unittest discover -s tests -v
+command: /usr/bin/python3 -B -m unittest discover -s tests -v
 exit_code: 0
 tests_run: 77
-duration_s: 1.888
+duration_s: 1.915
 output_tail:
 test_settings_reject_bad_values (test_platform.ConfigAndValidationTests.test_settings_reject_bad_values) ... ok
 test_validation_helpers (test_platform.ConfigAndValidationTests.test_validation_helpers) ... ok
@@ -26,6 +26,6 @@ test_ttl_cache_expiry_and_eviction (test_platform.TelemetryCacheMetricsTests.tes
 test_merge_gaps_and_utilisation (test_platform.TimeWindowTests.test_merge_gaps_and_utilisation) ... ok
 
 ----------------------------------------------------------------------
-Ran 77 tests in 1.637s
+Ran 77 tests in 1.651s
 
 OK (skipped=1)

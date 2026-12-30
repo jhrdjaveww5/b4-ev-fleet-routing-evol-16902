@@ -1,9 +1,9 @@
 compliance scan
-src_files: 24
-src_bytes: 121061
+src_files: 25
+src_bytes: 131530
 orphan_modules: 0
 runtime_missing_modules: 0
 duplicate_files: 0
-duplicate_line_rate: 0.1960
-patch_similarity: 0.4308
+duplicate_line_rate: 0.1982
+patch_similarity: 0.4306
 result: pass

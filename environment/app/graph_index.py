@@ -7,7 +7,7 @@ checks graph integrity after a seed or fixture change.
 
 from collections import deque
 
-from .geo import distance_km, nearest_nodes
+from app.geo import distance_km, nearest_nodes
 
 
 class GraphIndex:

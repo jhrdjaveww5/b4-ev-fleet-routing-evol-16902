@@ -10,8 +10,8 @@ focused unit tests offline.
 
 import os
 
-from . import cache_store
-from . import persistence
+from app import cache_store
+from app import persistence
 
 _SEEDED = set()
 

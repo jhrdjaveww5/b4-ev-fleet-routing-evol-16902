@@ -1,4 +1,4 @@
 sensitive material scan
-files_scanned: 93
+files_scanned: 95
 sensitive_pattern_hits: 0 []
 result: pass

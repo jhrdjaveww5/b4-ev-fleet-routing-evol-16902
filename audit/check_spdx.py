@@ -55,7 +55,7 @@ def main():
                 elif isinstance(node, ast.ImportFrom) and node.module \
                         and not node.level:
                     imports.add(node.module.split(".")[0])
-    local = {"app", "harness"}
+    local = {"app", "harness", "fleet_routing"}
     third_party = sorted(imports - set(sys.stdlib_module_names) - local)
     dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
     compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")

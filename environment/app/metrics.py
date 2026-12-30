@@ -7,7 +7,7 @@ the scrape endpoint needs no extra dependency.
 
 import threading
 
-from .telemetry import describe
+from app.telemetry import describe
 
 
 class MetricsRegistry:

@@ -7,8 +7,8 @@ so a van in maintenance never receives a route.
 
 import threading
 
-from .errors import ConflictProblem, UnknownResourceProblem, ValidationProblem
-from .validation import bounded_number, choice, clean_identifier
+from app.errors import ConflictProblem, UnknownResourceProblem, ValidationProblem
+from app.validation import bounded_number, choice, clean_identifier
 
 VEHICLE_STATUSES = ("available", "on_route", "charging", "maintenance", "retired")
 POWERTRAINS = ("ICE", "EV")

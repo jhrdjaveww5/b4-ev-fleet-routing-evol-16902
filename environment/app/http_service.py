@@ -8,8 +8,11 @@ the same public contract as the in-process handler.
 """
 
 import json
+import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
+
+from app import dispatch_api
 
 MAX_BODY_BYTES = 1024 * 1024
 
@@ -92,8 +95,21 @@ class FleetRequestHandler(BaseHTTPRequestHandler):
         self._dispatch("POST", payload)
 
 
+def entry_snapshot():
+    """Assemble the platform snapshot through the dispatch entry.
+
+    Building the snapshot calls into every production submodule, so
+    server startup fails fast if any part of the wiring is missing
+    instead of answering requests with a partial platform.
+    """
+    graph = dispatch_api.build_graph()
+    store = dispatch_api.default_store(graph)
+    return dispatch_api.platform_snapshot(graph, store)
+
+
 def make_server(host, port, request_callback):
     """Create a FleetHTTPServer bound to a real TCP address."""
+    entry_snapshot()
     return FleetHTTPServer((host, int(port)), request_callback)
 
 
@@ -147,3 +163,16 @@ def is_known_route(method, path):
     return any(
         route_method == method and route_path == path
         for route_method, route_path, _purpose in ROUTE_DETAILS)
+
+
+def main(argv=None):
+    """Serve through the dispatch entry, or print its snapshot."""
+    args = list(sys.argv[1:] if argv is None else argv)
+    if args and args[0] == "snapshot":
+        print(dispatch_api.canonical_json(entry_snapshot()))
+        return 0
+    return dispatch_api.main(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
