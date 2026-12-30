@@ -13,6 +13,7 @@
     "real_http_surface": true,
     "real_pg8000_surface": true,
     "real_redis_surface": true,
+    "real_trial_evidence_valid": true,
     "runtime_orphans_zero": true,
     "single_sql_init_file": true,
     "spoiler_phrases_zero": true,
@@ -61,5 +62,11 @@
   ],
   "src_bytes": 131530,
   "src_files": 25,
+  "trial_evidence": {
+    "diff_bytes": 16341,
+    "input_tokens": 80119,
+    "output_tokens": 6064,
+    "valid": true
+  },
   "unfair_patterns": []
 }

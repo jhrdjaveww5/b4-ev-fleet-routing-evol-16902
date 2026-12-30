@@ -6,4 +6,7 @@ runtime_missing_modules: 0
 duplicate_files: 0
 duplicate_line_rate: 0.1982
 patch_similarity: 0.4306
+trial_input_tokens: 80119
+trial_output_tokens: 6064
+trial_diff_bytes: 16341
 result: pass

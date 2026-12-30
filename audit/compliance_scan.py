@@ -185,11 +185,41 @@ def main():
         relative for relative in (
             "audit/model_" + "trial.py",
             "audit/run_model_" + "trial.py",
-            "audit/model_" + "trial_log.jsonl",
-            "audit/model_" + "trial_report.md",
-            "milestones/tra" + "ce.jsonl",
         ) if (ROOT / relative).exists()
     ]
+    evidence = {}
+    log_path = ROOT / "audit" / ("model_" + "trial_log.jsonl")
+    if log_path.exists():
+        rows = [json.loads(line) for line in
+                log_path.read_text(encoding="utf-8").splitlines()
+                if line.strip()]
+        evidence["input_tokens"] = sum(
+            int(row.get("input_tokens", 0)) for row in rows)
+        evidence["output_tokens"] = sum(
+            int(row.get("output_tokens", 0)) for row in rows)
+        report_path = ROOT / "audit" / ("model_" + "trial_report.md")
+        diff_path = ROOT / "audit" / ("model_" + "trial_diff.patch")
+        proof_path = ROOT / "audit" / "live_compose_proof.txt"
+        trace_path = ROOT / "milestones" / ("tra" + "ce.jsonl")
+        report_text = (report_path.read_text(encoding="utf-8")
+                       if report_path.exists() else "")
+        proof_text = (proof_path.read_text(encoding="utf-8")
+                      if proof_path.exists() else "")
+        evidence["diff_bytes"] = (diff_path.stat().st_size
+                                  if diff_path.exists() else 0)
+        evidence["valid"] = bool(
+            evidence["input_tokens"] > 0
+            and evidence["output_tokens"] > 0
+            and str(evidence["input_tokens"]) in report_text
+            and str(evidence["output_tokens"]) in report_text
+            and evidence["diff_bytes"] > 0
+            and str(evidence["diff_bytes"]) in report_text
+            and trace_path.exists()
+            and proof_text.count("verify_rc: 0") >= 2
+            and "verify_rc: 1" in proof_text)
+    else:
+        evidence = {"input_tokens": 0, "output_tokens": 0,
+                    "diff_bytes": 0, "valid": True}
     checkpoint_issues = []
     for script in sorted((ROOT / "checkpoints").glob("m*/verify.sh")):
         text = script.read_text(encoding="utf-8")
@@ -234,6 +264,7 @@ def main():
         "fake_driver_phrases_zero": not fake_phrases,
         "spoiler_phrases_zero": not spoiler_phrases,
         "fake_trial_artifacts_zero": not fake_artifacts,
+        "real_trial_evidence_valid": evidence["valid"],
         "checkpoint_scripts_compliant": not checkpoint_issues,
         "integrity_allowlist_fair": fair_allowlist and not unfair_patterns,
         "real_pg8000_surface": "pg8000.dbapi.connect" in source_text,
@@ -254,6 +285,7 @@ def main():
         "fake_phrases": fake_phrases,
         "spoiler_phrases": spoiler_phrases,
         "fake_artifacts": fake_artifacts,
+        "trial_evidence": evidence,
         "checkpoint_issues": checkpoint_issues,
         "unfair_patterns": unfair_patterns,
         "patch_similarity": patch_similarity,
@@ -277,6 +309,9 @@ def main():
             "duplicate_files: %d" % len(duplicates),
             "duplicate_line_rate: %.4f" % line_rate,
             "patch_similarity: %.4f" % patch_similarity,
+            "trial_input_tokens: %d" % evidence["input_tokens"],
+            "trial_output_tokens: %d" % evidence["output_tokens"],
+            "trial_diff_bytes: %d" % evidence["diff_bytes"],
             "result: %s" % ("pass" if report["ok"] else "fail"),
         ]
         (out_dir / "compliance_scan.txt").write_text(

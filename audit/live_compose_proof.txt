@@ -1,0 +1,59 @@
+# Live Docker Verification Proof (#16902 V3.0.0)
+
+- Static AST Reachability: {'pkg': 'app', 'entries': ['cache_store', 'charger_scheduler', 'config', 'dispatch_api', 'energy_model', 'errors', 'ev_router', 'fleet_registry', 'geo', 'graph_index', 'health', 'http_service', 'live_infra', 'manifest_store', 'metrics', 'persistence', 'reservation_policy', 'route_report', 'seed_roadgraph', 'tariff', 'telemetry', 'time_windows', 'validation'], 'total_modules': 23, 'reachable_count': 23, 'orphans': []}
+- Exact Duplicate Code/SQL Files: 0
+- Compose Services: ['db', 'cache', 'api', 'solve', 'verify'] (valid=True, drivers_match=True)
+- Patch Divergence (`reference.patch` vs `alt_impl.patch`): SequenceMatcher = 0.431
+- Solve Container Isolation: True
+
+## NOP (Untouched Starter)
+- runner: live_docker_compose
+- verify_rc: 1
+- tail:
+el_dispatches_one_winner (test_outputs.SchedulerTests.test_sixteen_parallel_dispatches_one_winner)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/app/tests/test_outputs.py", line 265, in test_sixteen_parallel_dispatches_one_winner
+    self.assertEqual(outcomes.count("created"), 1)
+AssertionError: 16 != 1
+
+----------------------------------------------------------------------
+Ran 81 tests in 2.387s
+
+FAILED (failures=16, errors=2)
+
+## Oracle Reference Solution
+- runner: live_docker_compose
+- verify_rc: 0
+- live_pg_proof:
+15
+877
+- live_redis_proof:
+9
+total_commands_processed:78
+keyspace_hits:9
+keyspace_misses:1
+- tail:
+atform.TelemetryCacheMetricsTests.test_metrics_rendering) ... ok
+test_telemetry_buffer_and_stats (test_platform.TelemetryCacheMetricsTests.test_telemetry_buffer_and_stats) ... ok
+test_ttl_cache_expiry_and_eviction (test_platform.TelemetryCacheMetricsTests.test_ttl_cache_expiry_and_eviction) ... ok
+test_merge_gaps_and_utilisation (test_platform.TimeWindowTests.test_merge_gaps_and_utilisation) ... ok
+
+----------------------------------------------------------------------
+Ran 81 tests in 3.359s
+
+OK
+
+## Alternative Independent Solution
+- runner: live_docker_compose
+- verify_rc: 0
+- tail:
+atform.TelemetryCacheMetricsTests.test_metrics_rendering) ... ok
+test_telemetry_buffer_and_stats (test_platform.TelemetryCacheMetricsTests.test_telemetry_buffer_and_stats) ... ok
+test_ttl_cache_expiry_and_eviction (test_platform.TelemetryCacheMetricsTests.test_ttl_cache_expiry_and_eviction) ... ok
+test_merge_gaps_and_utilisation (test_platform.TimeWindowTests.test_merge_gaps_and_utilisation) ... ok
+
+----------------------------------------------------------------------
+Ran 81 tests in 4.059s
+
+OK

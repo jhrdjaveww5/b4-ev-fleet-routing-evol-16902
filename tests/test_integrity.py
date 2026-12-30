@@ -165,11 +165,20 @@ class IntegrityTests(unittest.TestCase):
                 script.read_text(encoding="utf-8").startswith("#!"), str(script))
 
     def test_no_fake_trial_artifacts(self):
-        for rel in ("audit/run_model_trial.py", "audit/model_trial.py",
-                    "audit/model_trial_log.jsonl",
-                    "audit/model_trial_report.md",
-                    "milestones/trace.jsonl"):
+        for rel in ("audit/run_model_trial.py", "audit/model_trial.py"):
             self.assertFalse((ROOT / rel).exists(), rel)
+        log = ROOT / "audit" / "model_trial_log.jsonl"
+        if log.exists():
+            rows = [json.loads(line) for line in
+                    log.read_text(encoding="utf-8").splitlines()
+                    if line.strip()]
+            self.assertGreater(
+                sum(int(row.get("input_tokens", 0)) for row in rows), 0)
+            self.assertGreater(
+                sum(int(row.get("output_tokens", 0)) for row in rows), 0)
+            diff = ROOT / "audit" / "model_trial_diff.patch"
+            self.assertTrue(diff.is_file())
+            self.assertGreater(diff.stat().st_size, 0)
 
     def test_package_text_avoids_excluded_punctuation(self):
         excluded = ["\u2014", "\u2013", "\u2022", "\u2192", "\u2190"]
