@@ -1,7 +1,7 @@
 """Route planning over the seeded road graph.
 
-Baseline behaviour (pre-evolution): fastest direct path by drive time.
-Battery state, charger detours and charge time are not yet modelled.
+The router returns a node sequence with distance, drive time, charging
+stops and arrival state of charge for the dispatch surface.
 """
 
 import heapq
@@ -60,3 +60,43 @@ def plan_ev_route(graph, origin, destination, battery_kwh, start_soc_pct, parcel
         "energy_kwh": round(distance * 0.165, 3),
         "arrival_soc_pct": round(start_soc_pct - distance * 0.165 / battery_kwh * 100.0, 3),
     }
+
+
+
+def charger_nodes(graph):
+    """Sorted node ids that host a charger, with their power ratings."""
+    return [
+        {"node_id": node_id, "charger_kw": node["charger_kw"]}
+        for node_id, node in sorted(graph["nodes"].items())
+        if node.get("charger_kw", 0) > 0
+    ]
+
+
+def route_distance_km(graph, route):
+    """Total road distance along a node sequence."""
+    edge_by_pair = {(e["from"], e["to"]): e for e in graph["edges"]}
+    total = 0.0
+    for origin, destination in zip(route, route[1:]):
+        edge = edge_by_pair.get((origin, destination))
+        if edge is None:
+            raise NoFeasibleRoute("no edge from %s to %s" % (origin, destination))
+        total += edge["distance_km"]
+    return round(total, 3)
+
+
+def route_drive_minutes(graph, route):
+    """Total driving time along a node sequence at posted speeds."""
+    edge_by_pair = {(e["from"], e["to"]): e for e in graph["edges"]}
+    total = 0.0
+    for origin, destination in zip(route, route[1:]):
+        edge = edge_by_pair.get((origin, destination))
+        if edge is None:
+            raise NoFeasibleRoute("no edge from %s to %s" % (origin, destination))
+        total += edge["distance_km"] / edge["speed_kmh"] * 60.0
+    return round(total, 3)
+
+
+def route_is_connected(graph, route):
+    """Whether every consecutive pair in a route shares a road edge."""
+    pairs = {(e["from"], e["to"]) for e in graph["edges"]}
+    return all((a, b) in pairs for a, b in zip(route, route[1:]))

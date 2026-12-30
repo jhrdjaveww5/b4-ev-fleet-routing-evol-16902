@@ -84,3 +84,27 @@ if __name__ == "__main__":
         "manifests": len(graph["manifests"]),
         "graph_sha256": graph_sha256(graph),
     }, sort_keys=True))
+
+
+
+def graph_summary(graph):
+    """Headline counts for the seeded fixture, used by ops tooling."""
+    return {
+        "seed": graph.get("seed"),
+        "nodes": len(graph["nodes"]),
+        "edges": len(graph["edges"]),
+        "chargers": len(graph["chargers"]),
+        "manifests": len(graph["manifests"]),
+        "charger_power_kw": sorted(
+            {graph["nodes"][c]["charger_kw"] for c in graph["chargers"]}),
+    }
+
+
+def manifests_for_origin(graph, origin):
+    """Seeded manifests departing one node, in fixture order."""
+    return [dict(m) for m in graph["manifests"] if m["origin"] == origin]
+
+
+def charger_power_map(graph):
+    """Charger power rating by node id for the seeded graph."""
+    return {c: graph["nodes"][c]["charger_kw"] for c in graph["chargers"]}

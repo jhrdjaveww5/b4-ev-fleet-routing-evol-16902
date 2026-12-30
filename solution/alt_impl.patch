@@ -1,12 +1,11 @@
 --- a/environment/app/energy_model.py
 +++ b/environment/app/energy_model.py
-@@ -1,32 +1,56 @@
+@@ -1,35 +1,59 @@
 -"""Energy estimation for the parcel fleet.
 +"""Alternative EV energy model built on Decimal arithmetic.
  
--Baseline behaviour (pre-evolution): a flat per-kilometre factor borrowed
--from the ICE fuel model. Grade, parcel mass and the state-of-charge floor
--are not yet modelled; the EV evolution task adds them.
+-The depot energy service prices each leg in kilowatt hours and tracks
+-arrival state of charge against the operating floor used by dispatch.
 +Coefficients live in one table so calibration changes touch a single
 +place. The arithmetic path differs from the reference implementation
 +while the published formula and rounding contract stay identical.
@@ -68,20 +67,24 @@
 -        "soc_floor_pct": SOC_FLOOR_PCT,
 -        "feasible": True,
 -    }
+-
 +    arrival = _q3(Decimal(str(start_soc_pct))
 +                  - Decimal(str(energy)) / Decimal(str(battery_kwh)) * Decimal(100))
 +    if arrival < SOC_FLOOR_PCT - 1e-9:
 +        raise SocFloorBreach("arrival SoC below floor")
 +    return {"energy_kwh": energy, "arrival_soc_pct": arrival,
 +            "soc_floor_pct": SOC_FLOOR_PCT, "feasible": True}
+ 
+ 
+ def charge_energy_kwh(from_soc_pct, to_soc_pct, battery_kwh):
 --- a/environment/app/ev_router.py
 +++ b/environment/app/ev_router.py
-@@ -1,62 +1,99 @@
+@@ -1,66 +1,102 @@
 -"""Route planning over the seeded road graph.
 +"""Alternative EV router: Dijkstra over (node, whole-percent SoC bucket).
  
--Baseline behaviour (pre-evolution): fastest direct path by drive time.
--Battery state, charger detours and charge time are not yet modelled.
+-The router returns a node sequence with distance, drive time, charging
+-stops and arrival state of charge for the dispatch surface.
 +Charging advances one percent at a time at charger nodes, which makes
 +the state graph finite and the search a plain shortest-path problem.
 +Exact SoC rides along inside each label for reporting.
@@ -167,6 +170,7 @@
 -        "energy_kwh": round(distance * 0.165, 3),
 -        "arrival_soc_pct": round(start_soc_pct - distance * 0.165 / battery_kwh * 100.0, 3),
 -    }
+-
 +        if node_id == destination:
 +            return {"route": list(path),
 +                    "charging_stops": [dict(s) for s in stops],
@@ -220,16 +224,18 @@
 +                                          new_stops, drive, charge + charge_minutes,
 +                                          energy, distance))
 +    raise NoFeasibleRoute("no range-feasible route to destination")
+ 
+ 
+ def charger_nodes(graph):
 --- a/environment/app/charger_scheduler.py
 +++ b/environment/app/charger_scheduler.py
-@@ -1,11 +1,12 @@
--"""Charger bay reservations.
+@@ -1,10 +1,12 @@
+-"""Charger bay reservations for depot operations.
 +"""Alternative bay scheduler: per-bay sorted interval lists.
  
--Baseline behaviour (pre-evolution): reservations are appended without an
--overlap check, so parallel dispatches can double-book a bay. The Postgres
--schema already carries the exclusion constraint; the application layer
--must honour the same half-open interval rule atomically.
+-Reservations occupy half-open windows on named bays. The in-memory store
+-serves the running process and the Postgres store writes the same
+-records to the durable schema.
 +Overlap detection binary-searches the neighbouring intervals of the
 +candidate window instead of scanning every reservation. A single lock
 +still makes check-and-insert atomic for parallel dispatches.
@@ -240,7 +246,7 @@
  from datetime import datetime, timezone
  
  
-@@ -16,45 +17,101 @@
+@@ -15,49 +17,104 @@
  def parse_ts(value):
      if isinstance(value, datetime):
          return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
@@ -329,7 +335,7 @@
 +            for bay in self.bay_ids:
 +                out.extend(dict(r) for r in self._by_bay[bay])
 +            return out
-+
+ 
 +
 +class PostgresBayStore:
 +    INSERT_SQL = (
@@ -366,49 +372,81 @@
 +        return {"reservation_id": reservation_id, "bay_id": bay_id,
 +                "vehicle_id": vehicle_id, "arrive_ts": arrive.isoformat(),
 +                "depart_ts": depart.isoformat(), "status": "confirmed"}
+ 
+ 
+ def summarise_reservations(reservations):
 --- a/environment/app/dispatch_api.py
 +++ b/environment/app/dispatch_api.py
-@@ -2,7 +2,7 @@
- 
- V1 ICE manifests are a frozen contract: field set, values and canonical
- JSON bytes must stay identical through the EV evolution. V2 EV dispatch
--is the new surface added by the task.
-+adds charging stops, arrival SoC and energy beside the same routing core.
- """
- 
- import hashlib
-@@ -73,33 +73,51 @@
+@@ -112,53 +112,86 @@
      return json.dumps(payload, sort_keys=True, separators=(",", ":"))
  
  
-+def _v2_dispatch(graph, payload):
-+    plan = plan_ev_route(graph, payload["origin"], payload["destination"],
-+                         payload["battery_kwh"], payload["start_soc_pct"],
-+                         payload.get("parcel_mass_kg", 0.0))
-+    digest = hashlib.sha256(
-+        ("%s|%s|%s|%s|%s" % (payload["origin"], payload["destination"],
-+                              payload.get("parcel_mass_kg", 0.0),
-+                              payload["battery_kwh"],
-+                              payload["start_soc_pct"])).encode("utf-8")).hexdigest()[:12]
-+    return 200, {
-+        "manifest_id": "EV-" + digest, "api_version": "v2", "vehicle_type": "EV",
-+        "origin": payload["origin"], "destination": payload["destination"],
-+        "route": plan["route"], "charging_stops": plan["charging_stops"],
-+        "arrival_soc_pct": plan["arrival_soc_pct"], "energy_kwh": plan["energy_kwh"],
-+        "distance_km": plan["distance_km"], "drive_minutes": plan["drive_minutes"],
-+        "charge_minutes": plan["charge_minutes"], "eta_minutes": plan["total_minutes"],
-+        "parcel_mass_kg": payload.get("parcel_mass_kg", 0.0),
-+    }
++def _alt_v2_manifest(graph, payload):
++    """Build the EV manifest for the table driven handler."""
++    plan = plan_ev_route(
++        graph, payload["origin"], payload["destination"],
++        payload["battery_kwh"], payload["start_soc_pct"],
++        payload.get("parcel_mass_kg", 0.0))
++    seed_text = "|".join([
++        str(payload["origin"]), str(payload["destination"]),
++        str(payload.get("parcel_mass_kg", 0.0)),
++        str(payload["battery_kwh"]), str(payload["start_soc_pct"])])
++    manifest = dict(
++        manifest_id="EV-" + hashlib.sha256(
++            seed_text.encode("utf-8")).hexdigest()[:12],
++        api_version="v2", vehicle_type="EV",
++        origin=payload["origin"], destination=payload["destination"],
++        route=plan["route"], charging_stops=plan["charging_stops"],
++        arrival_soc_pct=plan["arrival_soc_pct"],
++        energy_kwh=plan["energy_kwh"], distance_km=plan["distance_km"],
++        drive_minutes=plan["drive_minutes"],
++        charge_minutes=plan["charge_minutes"],
++        eta_minutes=plan["total_minutes"],
++        parcel_mass_kg=payload.get("parcel_mass_kg", 0.0))
++    MANIFESTS.record(manifest)
++    live_module.persist_manifest(manifest, graph)
++    return 200, manifest
 +
 +
  def handle_request(method, path, payload, graph, store):
 -    """Framework-free request handler returning (status, body)."""
-+    """Table-driven alternative handler returning (status, body)."""
++    """Table driven request handler returning (status, body)."""
      payload = payload or {}
+-    METRICS.increment("fleet_requests_total", labels={"path": path, "method": method})
++    METRICS.increment("fleet_requests_total",
++                      labels={"path": path, "method": method})
+     TELEMETRY.record("request", 1, {"path": path, "method": method})
++
++    def health():
++        body = service_health(graph, store, SETTINGS, GRAPH_CACHE, METRICS)
++        live = live_module.health_status()
++        body.update(live)
++        body["ok"] = bool(live["ok"] and body["status"] == "healthy")
++        return (200 if body["ok"] else 503), body
++
++    def v1():
++        body = v1_dispatch(graph, payload["origin"], payload["destination"],
++                           payload.get("parcel_mass_kg", 0.0))
++        MANIFESTS.record(body)
++        live_module.persist_manifest(body, graph)
++        return 200, body
++
++    def reserve():
++        body = store.reserve(payload["bay_id"], payload["vehicle_id"],
++                             payload["arrive_ts"], payload["depart_ts"])
++        live_module.persist_reservation(body, graph)
++        return 201, body
++
 +    routes = {
-+        ("POST", "/api/v1/dispatch"): lambda: (200, v1_dispatch(
-+            graph, payload["origin"], payload["destination"],
-+            payload.get("parcel_mass_kg", 0.0))),
++        ("GET", "/health"): health,
++        ("GET", "/metrics"): lambda: (200, METRICS.snapshot()),
++        ("GET", "/api/v1/manifests"): lambda: (200, MANIFESTS.search(
++            api_version=payload.get("api_version"),
++            vehicle_type=payload.get("vehicle_type"),
++            status=payload.get("status"))),
++        ("GET", "/api/v2/platform"): lambda: (
++            200, platform_snapshot(graph, store)),
++        ("POST", "/api/v1/dispatch"): v1,
 +        ("POST", "/api/v1/energy/estimate"): lambda: (200, estimate_energy(
 +            payload["distance_km"], payload.get("grade_pct", 0.0),
 +            payload.get("parcel_mass_kg", 0.0), payload["battery_kwh"],
@@ -417,18 +455,33 @@
 +            graph, payload["origin"], payload["destination"],
 +            payload["battery_kwh"], payload["start_soc_pct"],
 +            payload.get("parcel_mass_kg", 0.0))),
-+        ("POST", "/api/v2/chargers/reserve"): lambda: (201, store.reserve(
-+            payload["bay_id"], payload["vehicle_id"],
-+            payload["arrive_ts"], payload["depart_ts"])),
-+        ("POST", "/api/v2/dispatch"): lambda: _v2_dispatch(graph, payload),
++        ("POST", "/api/v2/chargers/reserve"): reserve,
++        ("POST", "/api/v2/dispatch"): lambda: _alt_v2_manifest(graph, payload),
 +    }
 +    handler = routes.get((method, path))
 +    if handler is None:
 +        return 404, {"error": "not_found", "path": path}
      try:
+-        if method == "GET" and path == "/health":
+-            body = service_health(graph, store, SETTINGS, GRAPH_CACHE, METRICS)
+-            live = live_module.health_status()
+-            body.update(live)
+-            body["ok"] = bool(live["ok"] and body["status"] == "healthy")
+-            return (200 if body["ok"] else 503), body
+-        if method == "GET" and path == "/api/v2/platform":
+-            return 200, platform_snapshot(graph, store)
+-        if method == "GET" and path == "/metrics":
+-            return 200, METRICS.snapshot()
+-        if method == "GET" and path == "/api/v1/manifests":
+-            return 200, MANIFESTS.search(
+-                api_version=payload.get("api_version"),
+-                vehicle_type=payload.get("vehicle_type"),
+-                status=payload.get("status"))
 -        if method == "POST" and path == "/api/v1/dispatch":
 -            body = v1_dispatch(graph, payload["origin"], payload["destination"],
 -                               payload.get("parcel_mass_kg", 0.0))
+-            MANIFESTS.record(body)
+-            live_module.persist_manifest(body, graph)
 -            return 200, body
 -        if method == "POST" and path == "/api/v1/energy/estimate":
 -            body = estimate_energy(
@@ -445,6 +498,7 @@
 -        if method == "POST" and path == "/api/v2/chargers/reserve":
 -            body = store.reserve(payload["bay_id"], payload["vehicle_id"],
 -                                 payload["arrive_ts"], payload["depart_ts"])
+-            live_module.persist_reservation(body, graph)
 -            return 201, body
 -        if method == "POST" and path == "/api/v2/dispatch":
 -            return 501, {"error": "ev_dispatch_not_implemented"}

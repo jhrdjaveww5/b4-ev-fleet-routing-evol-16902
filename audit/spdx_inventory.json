@@ -1,51 +1,68 @@
 {
-  "direct_dependencies": [
+  "components": [
     {
-      "package": "fastapi",
-      "version": "0.115.6",
-      "spdx": "MIT"
+      "name": "python",
+      "version": "3.12.7",
+      "spdx": "PSF-2.0"
     },
     {
-      "package": "uvicorn",
-      "version": "0.32.1",
-      "spdx": "BSD-3-Clause"
-    },
-    {
-      "package": "pydantic",
-      "version": "2.10.3",
-      "spdx": "MIT"
-    },
-    {
-      "package": "pg8000",
+      "name": "pg8000",
       "version": "1.31.2",
       "spdx": "BSD-3-Clause"
     },
     {
-      "package": "pyyaml",
-      "version": "6.0.2",
+      "name": "redis",
+      "version": "5.2.1",
       "spdx": "MIT"
     },
     {
-      "package": "pytest",
-      "version": "8.3.4",
+      "name": "python-dateutil",
+      "version": "2.9.0.post0",
+      "spdx": "Apache-2.0 OR BSD-3-Clause"
+    },
+    {
+      "name": "scramp",
+      "version": "1.5.0",
       "spdx": "MIT"
     },
     {
-      "package": "ruff",
-      "version": "0.8.4",
+      "name": "asn1crypto",
+      "version": "1.5.1",
       "spdx": "MIT"
-    }
-  ],
-  "images": [
-    {
-      "image": "python:3.12-slim",
-      "spdx": "PSF-2.0"
     },
     {
-      "image": "postgres:16-alpine",
+      "name": "six",
+      "version": "1.17.0",
+      "spdx": "MIT"
+    },
+    {
+      "name": "postgres",
+      "version": "16.4-alpine",
       "spdx": "PostgreSQL"
+    },
+    {
+      "name": "redis-server",
+      "version": "7.2-alpine",
+      "spdx": "BSD-3-Clause"
+    },
+    {
+      "name": "b4-ev-fleet-routing-evol-16902",
+      "version": "3.0.0",
+      "spdx": "MIT"
     }
   ],
-  "copyleft_dependencies": [],
-  "offline_verifier_dependencies": "Python 3.12 standard library only"
+  "declared_requirements": [
+    "pg8000==1.31.2",
+    "redis==5.2.1",
+    "python-dateutil==2.9.0.post0",
+    "scramp==1.5.0",
+    "asn1crypto==1.5.1",
+    "six==1.17.0"
+  ],
+  "third_party_imports": [
+    "pg8000",
+    "redis"
+  ],
+  "copyleft_hits": [],
+  "dockerfile_installs_packages": true
 }

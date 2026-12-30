@@ -6,6 +6,7 @@ A mutant is killed when the suite exits non-zero. The report records
 measured durations only.
 """
 
+import argparse
 import json
 import pathlib
 import shutil
@@ -56,10 +57,18 @@ MUTANTS = [
     ("MUT-28", DISPATCH, '"eta_minutes": plan["total_minutes"]', '"eta_minutes": plan["drive_minutes"]', False, "V2 eta omits charge minutes"),
     ("MUT-29", DISPATCH, '"arrival_soc_pct": plan["arrival_soc_pct"]', '"arrival_soc_pct": plan["energy_kwh"]', False, "V2 arrival SoC swapped with energy"),
     ("MUT-30", SEED, "CHARGER_EVERY = 10", "CHARGER_EVERY = 9", False, "Seeded charger count changed"),
+    ("MUT-31", ENERGY, "SOC_FLOOR_PCT = 15.0", "SOC_FLOOR_PCT = 20.0", False, "SoC floor raised"),
+    ("MUT-32", ROUTER, "if power_kw > 0 and soc < MAX_SOC_PCT - 1e-9:", "if power_kw > 120 and soc < MAX_SOC_PCT - 1e-9:", False, "Chargers at or below 120 kW ignored"),
+    ("MUT-33", SCHEDULER, '"status": "confirmed"', '"status": "pending"', True, "Reservation status drift"),
+    ("MUT-34", DISPATCH, '"vehicle_type": "EV"', '"vehicle_type": "ICE"', False, "V2 vehicle type drift"),
 ]
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--out", default="")
+    parser.add_argument("--out-dir", default="")
+    args = parser.parse_args()
     started = time.perf_counter()
     base_tmp, base_repo = fresh_copy()
     results = []
@@ -107,11 +116,14 @@ def main():
         "duration_s": round(time.perf_counter() - started, 3),
         "suite": "tests/test_outputs.py via python3 -m unittest",
     }
-    (ROOT / "audit" / "mutation_report.json").write_text(
-        json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    out = pathlib.Path(args.out) if args.out else (
+        pathlib.Path(args.out_dir) / "mutation_report.json"
+        if args.out_dir else ROOT / "audit" / "mutation_report.json")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print("mutants killed %d/%d (%.2f%%) in %.3fs"
           % (killed, len(results), report["kill_rate_pct"], report["duration_s"]))
-    return 0 if report["kill_rate_pct"] >= 85.0 else 1
+    return 0 if report["kill_rate_pct"] >= 95.0 else 1
 
 
 if __name__ == "__main__":

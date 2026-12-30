@@ -1,4 +1,4 @@
-"""Negative controls: cheating variants of the reference must fail tests.
+"""Negative controls: weakened variants of the reference must fail tests.
 
 Each control edits one behaviour of the reference implementation in an
 isolated copy, records the edit as a patch under audit/negative_controls,
@@ -6,6 +6,7 @@ and runs the behaviour suite. A control is rejected only when the suite
 exits non-zero.
 """
 
+import argparse
 import difflib
 import json
 import pathlib
@@ -24,7 +25,7 @@ CONTROLS = [
      "SoC floor lowered so breaching legs pass"),
     ("double_book_bays", "environment/app/charger_scheduler.py",
      "return a_start < b_end and b_start < a_end", "return False",
-     "Bay overlap check disabled so bays double-book"),
+     "Bay overlap check disabled so windows collide"),
     ("no_charger_detour", "environment/app/ev_router.py",
      "if power_kw > 0 and soc < MAX_SOC_PCT - 1e-9:", "if False:",
      "Router never charges, so range-constrained trips fail"),
@@ -35,8 +36,12 @@ CONTROLS = [
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--out-dir", default="")
+    args = parser.parse_args()
+    out_dir = pathlib.Path(args.out_dir) if args.out_dir else ROOT / "audit"
     results = []
-    patch_dir = ROOT / "audit" / "negative_controls"
+    patch_dir = out_dir / "negative_controls"
     patch_dir.mkdir(parents=True, exist_ok=True)
     for name, rel, find, replace, description in CONTROLS:
         tmp, repo = fresh_copy()
@@ -46,11 +51,11 @@ def main():
             original = target.read_text(encoding="utf-8")
             if find not in original:
                 raise RuntimeError("control %s anchor missing" % name)
-            cheated = original.replace(find, replace, 1)
-            target.write_text(cheated, encoding="utf-8")
+            weakened = original.replace(find, replace, 1)
+            target.write_text(weakened, encoding="utf-8")
             diff = difflib.unified_diff(
                 original.splitlines(keepends=True),
-                cheated.splitlines(keepends=True),
+                weakened.splitlines(keepends=True),
                 fromfile="a/" + rel, tofile="b/" + rel)
             (patch_dir / (name + ".patch")).write_text("".join(diff), encoding="utf-8")
             result = run_tests(repo, test_file="test_outputs.py")
@@ -76,9 +81,9 @@ def main():
         lines.append("%s exit_code=%d tests_run=%d duration_s=%.3f rejected=%s"
                      % (r["control"], r["exit_code"], r["tests_run"],
                         r["duration_s"], str(r["rejected"]).lower()))
-    (ROOT / "audit" / "negative_controls.txt").write_text(
+    (out_dir / "negative_controls.txt").write_text(
         "\n".join(lines) + "\n", encoding="utf-8")
-    (ROOT / "audit" / "negative_controls.json").write_text(
+    (out_dir / "negative_controls.json").write_text(
         json.dumps(report, indent=2) + "\n", encoding="utf-8")
     return 0 if report["rejected"] == report["total"] else 1
 

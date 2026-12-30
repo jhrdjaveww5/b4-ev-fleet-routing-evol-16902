@@ -376,7 +376,7 @@ class FixtureAndSchemaTests(unittest.TestCase):
         self.assertEqual(graph_sha256(build_graph()), EXPECTED_GRAPH_SHA256)
 
     def test_schema_has_exclusion_constraint(self):
-        schema = (ROOT / "environment" / "db" / "schema.sql").read_text(encoding="utf-8")
+        schema = (ROOT / "db" / "init" / "001_fleet_schema.sql").read_text(encoding="utf-8")
         self.assertIn("btree_gist", schema)
         self.assertIn("EXCLUDE USING gist", schema)
         self.assertIn("tstzrange(arrive_ts, depart_ts, '[)')", schema)

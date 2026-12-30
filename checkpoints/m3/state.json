@@ -2,6 +2,6 @@
   "checkpoint": "M3",
   "title": "M3 router checkpoint",
   "patch": "m3.patch",
-  "patch_sha256": "841e21099076b742bf55d6299dfb2c2c50833d476dee3d791642646364403d2a",
+  "patch_sha256": "1d4f9050eb308668a1781534d2c448fa4923db380649953810453217571024f1",
   "seed": 416902
 }

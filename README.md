@@ -1,48 +1,69 @@
 # B4 EV Fleet Routing Evolution
 
-A Harbor-style ultra long horizon task in the map and travel domain.
-The agent evolves an ICE parcel-routing engine across four coupled
-modules: EV energy modelling with a 15.0 percent SoC floor,
-range-constrained charger detours, atomic charger bay locking, and a
-V2 dispatch surface that keeps V1 ICE manifests byte-identical.
+Version 3.0.0. A Harbor-style ultra long horizon task in the map and
+travel domain. The agent evolves an ICE parcel-routing engine across
+four coupled modules: EV energy modelling with a 15.0 percent SoC
+floor, range-constrained charger detours, atomic charger bay locking,
+and a V2 dispatch surface that keeps V1 ICE manifests byte-identical.
+The starting tree is a working depot platform around those modules,
+with fleet registry, tariff pricing, telemetry, metrics, manifest
+history, graph indexing, persistence, live infrastructure and a real
+HTTP service.
 
-Acceptance behaviour comes first in this package. The verifier proves,
-offline and deterministically, that the unmodified baseline fails, the
+Acceptance behaviour comes first in this package. The verifier proves
+that the unmodified starting tree fails the behaviour suite, the
 reference patch passes, a distinct alternative implementation passes,
-cheating variants are rejected, and at least 24 semantic mutants are
-killed by the test suite.
+weakened negative controls are rejected, and at least 30 semantic
+mutants are detected by the suite at a rate of at least 95 percent.
+The live suite additionally proves real PostgreSQL rows, real Redis
+keys with TTL values, and real TCP HTTP behaviour inside compose.
 
 ## Layout
 
-`task.yaml` and `instruction.md` define the task. `environment/` holds
-the baseline application, the seeded synthetic road graph and the
-Postgres schema. `solution/` holds `solve.sh`, the reference patch and
-the alternative implementation patch. `tests/` holds the behaviour
-suite and anti-cheat checks. `milestones/` and `checkpoints/` hold the
-M1 to M4 dependency graph, trace and replayable checkpoints. `audit/`
-holds the verification scripts and their recorded outputs.
+task.yaml and instruction.md define the task. environment/ holds the
+starting application and the seeded synthetic road graph. db/init
+holds the single PostgreSQL initialisation file with schema, indexes,
+views and reference rows. fixtures/ holds sample dispatch and
+reservation requests. requirements.lock pins pg8000 and redis with
+their permissive transitive dependencies. solution/ holds solve.sh, a
+standard library patch applier, the reference patch and the
+alternative implementation patch. tests/ holds the behaviour,
+platform, integrity, infrastructure and live integration suites plus
+a test.sh entrypoint. milestones/ and checkpoints/ hold the M1 to M4
+dependency graph and replayable checkpoints, each with an executable
+verify.sh. audit/ holds the verification scripts and recorded outputs.
 
 ## Verify locally
 
-The local verifier needs only Python 3.12 standard library:
+The offline verifier runs with Python 3.12 and writes its outputs to a
+temporary directory by default:
 
     bash audit/verify_all.sh
 
 It replays nop, oracle and alternative implementations in temporary
-copies, runs negative controls, mutation testing, milestone replay, an
-isolated model trial replay, the SPDX and compliance scans, and the
-SHA256SUMS check. Recorded outputs land in `audit/`.
+copies, runs negative controls, mutation testing, milestone checkpoint
+scripts, the compose and SPDX checks, the compliance scan with its
+--out-dir option, and the SHA256SUMS check. Set VERIFY_OUT=audit to
+refresh the recorded outputs under audit/. The solve entrypoint
+applies the reference patch by default, the alternative with ALT=1,
+and either form accepts an optional target directory:
+
+    bash solution/solve.sh
+    ALT=1 bash solution/solve.sh /path/to/target
 
 ## Run in containers
 
-    docker compose up --build
+    docker compose run --rm verify
 
-This starts the FastAPI application on port 8000 with Postgres 16. The
-application image contains only `environment/` and pinned permissive
-dependencies; tests, solution, checkpoints and audit material are not
-copied into the solve container.
+This builds the application image, starts PostgreSQL 16.4 and Redis
+7.2 on an internal bridge network, waits for the api service health
+probe, and runs the full suite including live integration tests. The
+application image contains only requirements.lock, environment/,
+db/init/, fixtures/ and instruction.md. Tests, solution, checkpoints
+and audit material are not copied into the image. The solve service
+mounts only environment/.
 
 ## License
 
 MIT, with an explicit AI training, evaluation and modification grant.
-See `LICENSE` and `LICENSE_AND_PROVENANCE.md`.
+See LICENSE and LICENSE_AND_PROVENANCE.md.

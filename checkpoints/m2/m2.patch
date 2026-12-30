@@ -1,12 +1,11 @@
 --- a/environment/app/energy_model.py
 +++ b/environment/app/energy_model.py
-@@ -1,12 +1,20 @@
+@@ -1,11 +1,20 @@
 -"""Energy estimation for the parcel fleet.
 +"""EV energy model: load and grade aware kWh drain with a SoC floor.
  
--Baseline behaviour (pre-evolution): a flat per-kilometre factor borrowed
--from the ICE fuel model. Grade, parcel mass and the state-of-charge floor
--are not yet modelled; the EV evolution task adds them.
+-The depot energy service prices each leg in kilowatt hours and tracks
+-arrival state of charge against the operating floor used by dispatch.
 +Drain per kilometre combines a base term, a grade term and a parcel mass
 +term. Steep descents cannot push the factor below a rolling-resistance
 +floor. Energy is rounded half-up to three decimals, matching the
@@ -25,7 +24,7 @@
  
  
  class SocFloorBreach(ValueError):
-@@ -15,15 +23,35 @@
+@@ -14,22 +23,41 @@
      status_code = 422
  
  
@@ -65,3 +64,10 @@
      return {
          "energy_kwh": energy,
          "arrival_soc_pct": arrival,
+         "soc_floor_pct": SOC_FLOOR_PCT,
+         "feasible": True,
+     }
+-
+ 
+ 
+ def charge_energy_kwh(from_soc_pct, to_soc_pct, battery_kwh):

@@ -6,7 +6,7 @@
       "patch": "audit/negative_controls/ignore_grade.patch",
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.931,
+      "duration_s": 1.009,
       "rejected": true
     },
     {
@@ -15,16 +15,16 @@
       "patch": "audit/negative_controls/soc_floor_removed.patch",
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.518,
+      "duration_s": 0.566,
       "rejected": true
     },
     {
       "control": "double_book_bays",
-      "description": "Bay overlap check disabled so bays double-book",
+      "description": "Bay overlap check disabled so windows collide",
       "patch": "audit/negative_controls/double_book_bays.patch",
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.869,
+      "duration_s": 1.004,
       "rejected": true
     },
     {
@@ -33,7 +33,7 @@
       "patch": "audit/negative_controls/no_charger_detour.patch",
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.235,
+      "duration_s": 0.32,
       "rejected": true
     },
     {
@@ -42,7 +42,7 @@
       "patch": "audit/negative_controls/v1_manifest_drift.patch",
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.87,
+      "duration_s": 0.925,
       "rejected": true
     }
   ],

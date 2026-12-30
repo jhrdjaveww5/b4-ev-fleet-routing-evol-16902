@@ -1,30 +1,24 @@
 {
   "dag_ok": true,
-  "dag_detail": "acyclic M1..M4 dependency graph",
+  "dag_detail": "acyclic M1..M4 dependency graph with executable checkpoints",
   "milestones": [
     {
       "id": "M1",
       "title": "ICE baseline, seeded road graph and V1 regressions",
       "depends_on": [],
       "checkpoint": "checkpoints/m1",
-      "patch": null,
-      "checkpoint_files_ok": true,
-      "runs": [
-        {
-          "pattern": "test_v1_manifest_byte_identical",
-          "exit_code": 0,
-          "tests_run": 1,
-          "duration_s": 0.142
-        },
-        {
-          "pattern": "test_seeded_graph_shape_and_hash",
-          "exit_code": 0,
-          "tests_run": 1,
-          "duration_s": 0.134
-        }
-      ],
-      "duration_s": 0.276,
-      "passed": true
+      "check_script": "checkpoints/m1/verify.sh",
+      "exit_code": 0,
+      "tests_run": 2,
+      "wait_ms": 549,
+      "passed": true,
+      "output_tail": [
+        "----------------------------------------------------------------------",
+        "Ran 1 test in 0.011s",
+        "",
+        "OK",
+        "m1 checkpoint replay passed"
+      ]
     },
     {
       "id": "M2",
@@ -33,18 +27,18 @@
         "M1"
       ],
       "checkpoint": "checkpoints/m2",
-      "patch": "checkpoints/m2/m2.patch",
-      "checkpoint_files_ok": true,
-      "runs": [
-        {
-          "pattern": "EnergyModelTests",
-          "exit_code": 0,
-          "tests_run": 7,
-          "duration_s": 0.137
-        }
-      ],
-      "duration_s": 0.137,
-      "passed": true
+      "check_script": "checkpoints/m2/verify.sh",
+      "exit_code": 0,
+      "tests_run": 7,
+      "wait_ms": 355,
+      "passed": true,
+      "output_tail": [
+        "----------------------------------------------------------------------",
+        "Ran 7 tests in 0.001s",
+        "",
+        "OK",
+        "m2 checkpoint replay passed"
+      ]
     },
     {
       "id": "M3",
@@ -53,24 +47,18 @@
         "M2"
       ],
       "checkpoint": "checkpoints/m3",
-      "patch": "checkpoints/m3/m3.patch",
-      "checkpoint_files_ok": true,
-      "runs": [
-        {
-          "pattern": "EnergyModelTests",
-          "exit_code": 0,
-          "tests_run": 7,
-          "duration_s": 0.14
-        },
-        {
-          "pattern": "RouterTests",
-          "exit_code": 0,
-          "tests_run": 8,
-          "duration_s": 0.361
-        }
-      ],
-      "duration_s": 0.501,
-      "passed": true
+      "check_script": "checkpoints/m3/verify.sh",
+      "exit_code": 0,
+      "tests_run": 15,
+      "wait_ms": 852,
+      "passed": true,
+      "output_tail": [
+        "----------------------------------------------------------------------",
+        "Ran 8 tests in 0.237s",
+        "",
+        "OK",
+        "m3 checkpoint replay passed"
+      ]
     },
     {
       "id": "M4",
@@ -79,18 +67,18 @@
         "M3"
       ],
       "checkpoint": "checkpoints/m4",
-      "patch": "checkpoints/m4/m4.patch",
-      "checkpoint_files_ok": true,
-      "runs": [
-        {
-          "pattern": "full suite",
-          "exit_code": 0,
-          "tests_run": 32,
-          "duration_s": 0.873
-        }
-      ],
-      "duration_s": 0.873,
-      "passed": true
+      "check_script": "checkpoints/m4/verify.sh",
+      "exit_code": 0,
+      "tests_run": 60,
+      "wait_ms": 2411,
+      "passed": true,
+      "output_tail": [
+        "  \"src_bytes\": 131656,",
+        "  \"src_files\": 24,",
+        "  \"unfair_patterns\": []",
+        "}",
+        "m4 checkpoint replay passed"
+      ]
     }
   ],
   "all_passed": true

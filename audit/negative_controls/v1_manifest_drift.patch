@@ -1,11 +1,11 @@
 --- a/environment/app/dispatch_api.py
 +++ b/environment/app/dispatch_api.py
-@@ -15,7 +15,7 @@
- from .ev_router import NoFeasibleRoute, plan_ev_route
+@@ -48,7 +48,7 @@
  from .seed_roadgraph import build_graph
+ from .telemetry import TelemetryBuffer
  
 -FUEL_LITRES_PER_KM = 0.082
 +FUEL_LITRES_PER_KM = 0.090
  
- 
- def _shortest_time_path(graph, origin, destination):
+ SETTINGS = load_settings({})
+ METRICS = MetricsRegistry()

@@ -1,28 +1,141 @@
 services:
-  app:
-    build: .
+  db:
+    image: postgres:16.4-alpine
     environment:
-      PORT: "8000"
-      DATABASE_URL: "postgresql://fleet@db:5432/fleet"
-    ports:
-      - "8000:8000"
+      POSTGRES_DB: fleet
+      POSTGRES_USER: fleet
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - fleet_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fleet -d fleet"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+  cache:
+    image: redis:7.2-alpine
+    command: ["redis-server", "--appendonly", "yes", "--protected-mode", "no"]
+    volumes:
+      - cache_data:/data
+    networks:
+      - fleet_internal
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
     depends_on:
       db:
         condition: service_healthy
-    mem_limit: 1g
-    cpus: 1.5
-  db:
-    image: postgres:16-alpine
+      cache:
+        condition: service_healthy
     environment:
-      POSTGRES_USER: fleet
-      POSTGRES_HOST_AUTH_METHOD: trust
-      POSTGRES_DB: fleet
-    volumes:
-      - ./environment/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: fleet
+      PGUSER: fleet
+      REDIS_HOST: cache
+      REDIS_PORT: "6379"
+      API_HOST: 0.0.0.0
+      API_PORT: "8080"
+      REQUIRE_LIVE_INFRA: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    networks:
+      - fleet_internal
+    read_only: true
+    tmpfs:
+      - /tmp
+    working_dir: /app/environment
+    command: ["python3", "-m", "app.dispatch_api", "serve", "--host", "0.0.0.0", "--port", "8080"]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U fleet -d fleet"]
-      interval: 2s
-      timeout: 2s
-      retries: 15
-    mem_limit: 512m
-    cpus: 0.5
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+  solve:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: fleet
+      PGUSER: fleet
+      REDIS_HOST: cache
+      REDIS_PORT: "6379"
+      REQUIRE_LIVE_INFRA: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ./environment:/app/environment
+    networks:
+      - fleet_internal
+    tmpfs:
+      - /tmp
+    working_dir: /app/environment
+    command: ["python3", "-m", "app.dispatch_api", "snapshot"]
+  verify:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: fleet
+      PGUSER: fleet
+      REDIS_HOST: cache
+      REDIS_PORT: "6379"
+      API_BASE_URL: http://api:8080
+      REQUIRE_LIVE_INFRA: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ./environment:/app/environment:ro
+      - ./tests:/app/tests:ro
+      - ./solution:/app/solution:ro
+      - ./audit:/app/audit:ro
+      - ./milestones:/app/milestones:ro
+      - ./checkpoints:/app/checkpoints:ro
+      - ./db:/app/db:ro
+      - ./fixtures:/app/fixtures:ro
+      - ./task.yaml:/app/task.yaml:ro
+      - ./docker-compose.yml:/app/docker-compose.yml:ro
+      - ./Dockerfile:/app/Dockerfile:ro
+      - ./requirements.lock:/app/requirements.lock:ro
+      - ./README.md:/app/README.md:ro
+      - ./LICENSE_AND_PROVENANCE.md:/app/LICENSE_AND_PROVENANCE.md:ro
+      - ./instruction.md:/app/instruction.md:ro
+    networks:
+      - fleet_internal
+    read_only: true
+    tmpfs:
+      - /tmp
+    working_dir: /app
+    command: ["python3", "-B", "-m", "unittest", "discover", "-s", "tests", "-v"]
+networks:
+  fleet_internal:
+    driver: bridge
+    internal: true
+volumes:
+  db_data:
+  cache_data:

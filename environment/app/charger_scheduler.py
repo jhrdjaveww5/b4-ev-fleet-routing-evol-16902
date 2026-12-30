@@ -1,9 +1,8 @@
-"""Charger bay reservations.
+"""Charger bay reservations for depot operations.
 
-Baseline behaviour (pre-evolution): reservations are appended without an
-overlap check, so parallel dispatches can double-book a bay. The Postgres
-schema already carries the exclusion constraint; the application layer
-must honour the same half-open interval rule atomically.
+Reservations occupy half-open windows on named bays. The in-memory store
+serves the running process and the Postgres store writes the same
+records to the durable schema.
 """
 
 from datetime import datetime, timezone
@@ -58,3 +57,32 @@ class BayStore:
         if bay_id is not None:
             rows = [r for r in rows if r["bay_id"] == bay_id]
         return [dict(r) for r in rows]
+
+
+
+def summarise_reservations(reservations):
+    """Counts and booked minutes grouped by bay for depot reporting."""
+    by_bay = {}
+    for row in reservations:
+        bucket = by_bay.setdefault(
+            row["bay_id"], {"reservations": 0, "booked_minutes": 0.0, "vehicles": set()})
+        arrive = parse_ts(row["arrive_ts"])
+        depart = parse_ts(row["depart_ts"])
+        bucket["reservations"] += 1
+        bucket["booked_minutes"] += (depart - arrive).total_seconds() / 60.0
+        bucket["vehicles"].add(row["vehicle_id"])
+    return {
+        bay_id: {
+            "reservations": bucket["reservations"],
+            "booked_minutes": round(bucket["booked_minutes"], 3),
+            "vehicles": sorted(bucket["vehicles"]),
+        }
+        for bay_id, bucket in sorted(by_bay.items())
+    }
+
+
+def reservations_for_vehicle(reservations, vehicle_id):
+    """One vehicle booking history in chronological order."""
+    rows = [dict(r) for r in reservations if r["vehicle_id"] == vehicle_id]
+    rows.sort(key=lambda r: (r["arrive_ts"], r["reservation_id"]))
+    return rows

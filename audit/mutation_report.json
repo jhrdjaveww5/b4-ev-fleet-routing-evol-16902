@@ -8,7 +8,7 @@
       "killed": true,
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.597
+      "duration_s": 0.683
     },
     {
       "id": "MUT-02",
@@ -18,7 +18,7 @@
       "killed": true,
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.87
+      "duration_s": 0.969
     },
     {
       "id": "MUT-03",
@@ -28,7 +28,7 @@
       "killed": true,
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.936
+      "duration_s": 1.293
     },
     {
       "id": "MUT-04",
@@ -38,7 +38,7 @@
       "killed": true,
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.579
+      "duration_s": 0.93
     },
     {
       "id": "MUT-05",
@@ -48,7 +48,7 @@
       "killed": true,
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.874
+      "duration_s": 0.952
     },
     {
       "id": "MUT-06",
@@ -58,7 +58,7 @@
       "killed": true,
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.869
+      "duration_s": 0.961
     },
     {
       "id": "MUT-07",
@@ -68,7 +68,7 @@
       "killed": true,
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.895
+      "duration_s": 1.001
     },
     {
       "id": "MUT-08",
@@ -78,7 +78,7 @@
       "killed": true,
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.86
+      "duration_s": 1.028
     },
     {
       "id": "MUT-09",
@@ -88,7 +88,7 @@
       "killed": true,
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.839
+      "duration_s": 0.95
     },
     {
       "id": "MUT-10",
@@ -98,7 +98,7 @@
       "killed": true,
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.754
+      "duration_s": 0.838
     },
     {
       "id": "MUT-11",
@@ -108,7 +108,7 @@
       "killed": true,
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.795
+      "duration_s": 1.009
     },
     {
       "id": "MUT-12",
@@ -118,7 +118,7 @@
       "killed": true,
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.748
+      "duration_s": 1.055
     },
     {
       "id": "MUT-13",
@@ -128,7 +128,7 @@
       "killed": true,
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.715
+      "duration_s": 0.823
     },
     {
       "id": "MUT-14",
@@ -138,7 +138,7 @@
       "killed": true,
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.472
+      "duration_s": 0.656
     },
     {
       "id": "MUT-15",
@@ -148,7 +148,7 @@
       "killed": true,
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.567
+      "duration_s": 0.724
     },
     {
       "id": "MUT-16",
@@ -158,7 +158,7 @@
       "killed": true,
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.912
+      "duration_s": 1.195
     },
     {
       "id": "MUT-17",
@@ -168,7 +168,7 @@
       "killed": true,
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.871
+      "duration_s": 1.018
     },
     {
       "id": "MUT-18",
@@ -178,7 +178,7 @@
       "killed": true,
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.889
+      "duration_s": 1.044
     },
     {
       "id": "MUT-19",
@@ -188,7 +188,7 @@
       "killed": true,
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.852
+      "duration_s": 1.034
     },
     {
       "id": "MUT-20",
@@ -198,7 +198,7 @@
       "killed": true,
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.86
+      "duration_s": 1.02
     },
     {
       "id": "MUT-21",
@@ -208,7 +208,7 @@
       "killed": true,
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.931
+      "duration_s": 0.944
     },
     {
       "id": "MUT-22",
@@ -218,7 +218,7 @@
       "killed": true,
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.902
+      "duration_s": 1.045
     },
     {
       "id": "MUT-23",
@@ -228,7 +228,7 @@
       "killed": true,
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.976
+      "duration_s": 0.979
     },
     {
       "id": "MUT-24",
@@ -238,7 +238,7 @@
       "killed": true,
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.906
+      "duration_s": 0.954
     },
     {
       "id": "MUT-25",
@@ -248,7 +248,7 @@
       "killed": true,
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.889
+      "duration_s": 1.007
     },
     {
       "id": "MUT-26",
@@ -258,7 +258,7 @@
       "killed": true,
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.869
+      "duration_s": 0.964
     },
     {
       "id": "MUT-27",
@@ -268,7 +268,7 @@
       "killed": true,
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.84
+      "duration_s": 1.07
     },
     {
       "id": "MUT-28",
@@ -278,7 +278,7 @@
       "killed": true,
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.93
+      "duration_s": 1.029
     },
     {
       "id": "MUT-29",
@@ -288,7 +288,7 @@
       "killed": true,
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.624
+      "duration_s": 0.709
     },
     {
       "id": "MUT-30",
@@ -298,13 +298,53 @@
       "killed": true,
       "exit_code": 1,
       "tests_run": 32,
-      "duration_s": 0.99
+      "duration_s": 1.039
+    },
+    {
+      "id": "MUT-31",
+      "description": "SoC floor raised",
+      "file": "environment/app/energy_model.py",
+      "status": "killed",
+      "killed": true,
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 1.132
+    },
+    {
+      "id": "MUT-32",
+      "description": "Chargers at or below 120 kW ignored",
+      "file": "environment/app/ev_router.py",
+      "status": "killed",
+      "killed": true,
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.686
+    },
+    {
+      "id": "MUT-33",
+      "description": "Reservation status drift",
+      "file": "environment/app/charger_scheduler.py",
+      "status": "killed",
+      "killed": true,
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.962
+    },
+    {
+      "id": "MUT-34",
+      "description": "V2 vehicle type drift",
+      "file": "environment/app/dispatch_api.py",
+      "status": "killed",
+      "killed": true,
+      "exit_code": 1,
+      "tests_run": 32,
+      "duration_s": 0.708
     }
   ],
-  "total": 30,
-  "killed": 30,
+  "total": 34,
+  "killed": 34,
   "survived": 0,
   "kill_rate_pct": 100.0,
-  "duration_s": 25.946,
+  "duration_s": 34.827,
   "suite": "tests/test_outputs.py via python3 -m unittest"
 }

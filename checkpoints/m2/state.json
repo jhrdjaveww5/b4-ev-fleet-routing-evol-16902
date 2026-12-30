@@ -2,6 +2,6 @@
   "checkpoint": "M2",
   "title": "M2 energy model checkpoint",
   "patch": "m2.patch",
-  "patch_sha256": "a1b789de3b7fa723a3a69f8ca33aeb9a37a359423d737db46c04ecf4077dcaf6",
+  "patch_sha256": "35b8a89e98ffb024b95e41b848f988bab2d8ecc55769eac2690716a98aff0dbc",
   "seed": 416902
 }

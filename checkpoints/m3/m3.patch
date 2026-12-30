@@ -1,12 +1,11 @@
 --- a/environment/app/energy_model.py
 +++ b/environment/app/energy_model.py
-@@ -1,12 +1,20 @@
+@@ -1,11 +1,20 @@
 -"""Energy estimation for the parcel fleet.
 +"""EV energy model: load and grade aware kWh drain with a SoC floor.
  
--Baseline behaviour (pre-evolution): a flat per-kilometre factor borrowed
--from the ICE fuel model. Grade, parcel mass and the state-of-charge floor
--are not yet modelled; the EV evolution task adds them.
+-The depot energy service prices each leg in kilowatt hours and tracks
+-arrival state of charge against the operating floor used by dispatch.
 +Drain per kilometre combines a base term, a grade term and a parcel mass
 +term. Steep descents cannot push the factor below a rolling-resistance
 +floor. Energy is rounded half-up to three decimals, matching the
@@ -25,7 +24,7 @@
  
  
  class SocFloorBreach(ValueError):
-@@ -15,15 +23,35 @@
+@@ -14,22 +23,41 @@
      status_code = 422
  
  
@@ -65,14 +64,22 @@
      return {
          "energy_kwh": energy,
          "arrival_soc_pct": arrival,
+         "soc_floor_pct": SOC_FLOOR_PCT,
+         "feasible": True,
+     }
+-
+ 
+ 
+ def charge_energy_kwh(from_soc_pct, to_soc_pct, battery_kwh):
 --- a/environment/app/ev_router.py
 +++ b/environment/app/ev_router.py
 @@ -1,10 +1,21 @@
 -"""Route planning over the seeded road graph.
+-
+-The router returns a node sequence with distance, drive time, charging
+-stops and arrival state of charge for the dispatch surface.
 +"""Range-constrained EV routing with fast-charger detours.
- 
--Baseline behaviour (pre-evolution): fastest direct path by drive time.
--Battery state, charger detours and charge time are not yet modelled.
++
 +Search is A* over Pareto labels (elapsed minutes, state of charge) per
 +node: a label is dropped only when another label at the same node is
 +both no slower and no lower on charge. Driving an edge is legal only
@@ -92,7 +99,7 @@
  
  
  class NoFeasibleRoute(ValueError):
-@@ -20,43 +31,138 @@
+@@ -20,47 +31,141 @@
      return adj
  
  
@@ -208,6 +215,7 @@
 -        "energy_kwh": round(distance * 0.165, 3),
 -        "arrival_soc_pct": round(start_soc_pct - distance * 0.165 / battery_kwh * 100.0, 3),
 -    }
+-
 +        (_f, minutes, node_id, _neg, _c, soc, path, stops,
 +         drive, charge, energy, distance) = heapq.heappop(heap)
 +        if node_id == destination:
@@ -265,3 +273,6 @@
 +                push(minutes + charge_minutes, node_id, target_soc, path,
 +                     new_stops, drive, charge + charge_minutes, energy, distance)
 +    raise NoFeasibleRoute("no range-feasible route to destination")
+ 
+ 
+ def charger_nodes(graph):
