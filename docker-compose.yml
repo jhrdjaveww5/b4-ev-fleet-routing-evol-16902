@@ -49,6 +49,8 @@ services:
       API_PORT: "8080"
       REQUIRE_LIVE_INFRA: "1"
       PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ./environment:/app/environment:ro
     networks:
       - fleet_internal
     read_only: true
