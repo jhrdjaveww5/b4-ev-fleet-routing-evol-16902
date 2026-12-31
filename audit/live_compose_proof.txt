@@ -10,7 +10,10 @@
 - runner: live_docker_compose
 - verify_rc: 1
 - tail:
-el_dispatches_one_winner (test_outputs.SchedulerTests.test_sixteen_parallel_dispatches_one_winner)
+ed
+
+======================================================================
+FAIL: test_sixteen_parallel_dispatches_one_winner (test_outputs.SchedulerTests.test_sixteen_parallel_dispatches_one_winner)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
   File "/app/tests/test_outputs.py", line 265, in test_sixteen_parallel_dispatches_one_winner
@@ -18,7 +21,7 @@ Traceback (most recent call last):
 AssertionError: 16 != 1
 
 ----------------------------------------------------------------------
-Ran 81 tests in 2.387s
+Ran 81 tests in 2.363s
 
 FAILED (failures=16, errors=2)
 
@@ -34,13 +37,14 @@ total_commands_processed:78
 keyspace_hits:9
 keyspace_misses:1
 - tail:
-atform.TelemetryCacheMetricsTests.test_metrics_rendering) ... ok
+form.TariffAndPolicyTests.test_tariff_bands_and_session_cost) ... ok
+test_metrics_rendering (test_platform.TelemetryCacheMetricsTests.test_metrics_rendering) ... ok
 test_telemetry_buffer_and_stats (test_platform.TelemetryCacheMetricsTests.test_telemetry_buffer_and_stats) ... ok
 test_ttl_cache_expiry_and_eviction (test_platform.TelemetryCacheMetricsTests.test_ttl_cache_expiry_and_eviction) ... ok
 test_merge_gaps_and_utilisation (test_platform.TimeWindowTests.test_merge_gaps_and_utilisation) ... ok
 
 ----------------------------------------------------------------------
-Ran 81 tests in 3.359s
+Ran 81 tests in 5.065s
 
 OK
 
@@ -48,12 +52,13 @@ OK
 - runner: live_docker_compose
 - verify_rc: 0
 - tail:
-atform.TelemetryCacheMetricsTests.test_metrics_rendering) ... ok
+form.TariffAndPolicyTests.test_tariff_bands_and_session_cost) ... ok
+test_metrics_rendering (test_platform.TelemetryCacheMetricsTests.test_metrics_rendering) ... ok
 test_telemetry_buffer_and_stats (test_platform.TelemetryCacheMetricsTests.test_telemetry_buffer_and_stats) ... ok
 test_ttl_cache_expiry_and_eviction (test_platform.TelemetryCacheMetricsTests.test_ttl_cache_expiry_and_eviction) ... ok
 test_merge_gaps_and_utilisation (test_platform.TimeWindowTests.test_merge_gaps_and_utilisation) ... ok
 
 ----------------------------------------------------------------------
-Ran 81 tests in 4.059s
+Ran 81 tests in 5.255s
 
 OK
